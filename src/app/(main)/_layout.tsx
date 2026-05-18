@@ -1,7 +1,9 @@
 import React from "react";
+import { View, StyleSheet } from "react-native";
 import { Tabs } from "expo-router";
 import { useTheme, type MD3Theme } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import OfflineBanner from "@/components/OfflineBanner";
 
 type TabIconName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -25,6 +27,8 @@ export default function MainLayout() {
   };
 
   return (
+    <View style={styles.container}>
+    <OfflineBanner />
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -65,5 +69,12 @@ export default function MainLayout() {
         }}
       />
     </Tabs>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+});

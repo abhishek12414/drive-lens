@@ -28,9 +28,12 @@ import { appName } from "@/constants";
 import { ALERT_TYPE_CONFIG, type AlertType } from "@/constants/alertTypes";
 import { type AlertData } from "@/interface/alert";
 import { formatDistance, getDistanceKm } from "@/helpers/geo";
+import { useLocation } from "@/context/LocationContext";
+import SkeletonCard from "@/components/SkeletonCard";
 
 export default function HomeScreen() {
   const theme = useTheme<MD3Theme>();
+  const { location: userLocation } = useLocation();
   const [alerts, setAlerts] = useState<AlertData[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -113,16 +116,13 @@ export default function HomeScreen() {
             >
               {item.userDisplayName || "Anonymous Driver"}
             </Text>
-            {item.location && (
+            {item.location && userLocation && (
               <Text
                 variant="bodySmall"
                 style={{ color: theme.colors.onSurfaceVariant }}
               >
                 ~{formatDistance(
-                  getDistanceKm(item.location, {
-                    latitude: 0,
-                    longitude: 0,
-                  })
+                  getDistanceKm(item.location, userLocation)
                 )}
               </Text>
             )}
@@ -133,7 +133,7 @@ export default function HomeScreen() {
   };
 
   const renderEmpty = () => {
-    if (loading) return null;
+    if (loading) return <SkeletonCard count={4} />;
     return (
       <View style={styles.emptyContainer}>
         <IconButton

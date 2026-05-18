@@ -170,9 +170,14 @@
 
 - [x] Already created in Phase 3 (`src/constants/alertTypes.ts`) — 5 types with icons and colors
 
-### 5.3 — Push notifications (deferred)
+### 5.3 — Push notifications
 
-- [ ] Will be implemented in a future iteration
+- [x] Installed `expo-notifications`, `expo-device`, `expo-constants`
+- [x] Created `src/lib/notifications.ts` — `registerForPushNotifications()`, `sendLocalNotification()`, `addNotificationListeners()`
+- [x] Android notification channel "Driver Alerts" with brand color
+- [x] Auto-registers push token on login, stores to Firestore user doc
+- [x] Notification listeners wired in root `_layout.tsx` AuthGate
+- [x] Added `expo-notifications` plugin to `app.json`
 
 ---
 
@@ -218,7 +223,10 @@
 - [x] Brand colors defined in `src/lib/theme.ts` (primary `#208AEF`)
 - [x] Light and dark themes with full MD3 color overrides
 - [x] All screens use Paper's `useTheme()` — theme switching works automatically
-- [ ] *Future:* Splash screen and app icon updates with final branding
+- [x] **Fixed:** Settings theme toggle now actually controls the app theme (system/light/dark) via `useResolvedColorScheme()` in root layout
+- [x] Generated Drive Lens branded app icon (steering wheel + broadcast waves)
+- [x] Generated Drive Lens splash screen icon
+- [x] Updated `app.json` — new icon, splash image, app name "Drive Lens", iOS bundleIdentifier, Android package
 
 ### 7.3 — Error handling & edge cases
 
@@ -226,13 +234,19 @@
 - [x] Empty states on Home feed, Map list, and resources
 - [x] Location error state on Map screen
 - [x] Broadcast validation (location required, message required)
-- [ ] *Future:* Offline banner, loading skeletons
+- [x] **Offline banner** — `OfflineBanner` component using `useNetworkStatus()` hook, shown at top of all main screens
+- [x] **Loading skeletons** — `SkeletonCard` component with pulsing Reanimated animation, shown in Home feed during initial Firestore load
+- [x] **Fixed:** Home feed distance now uses actual user location instead of hardcoded (0,0)
 
-### 7.4 — Performance & testing
+### 7.4 — Performance & production readiness
 
-- [ ] *Future:* Optimize Firestore queries with indexes
-- [ ] *Future:* Test on physical Android and iOS devices
-- [ ] *Future:* EAS Build production APK/IPA
+- [x] Created `firestore.indexes.json` — composite indexes for alerts (by createdAt, by type+createdAt, by userId+createdAt)
+- [x] Created `firestore.rules` — security rules: users can only write own doc, alerts require auth + message ≤ 280 chars
+- [x] Created `eas.json` — EAS Build config for development, preview (APK), and production profiles
+- [ ] Deploy Firebase indexes: `firebase deploy --only firestore:indexes`
+- [ ] Deploy Firebase rules: `firebase deploy --only firestore:rules`
+- [ ] Build development client: `npx eas build --profile development --platform android`
+- [ ] Build production: `npx eas build --profile production --platform all`
 
 ---
 

@@ -6,12 +6,34 @@ import { Slot, router, useSegments } from 'expo-router';
 
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { LocationProvider } from '@/context/LocationContext';
-import { SettingsProvider } from '@/context/SettingsContext';
+import { SettingsProvider, useSettings, type ThemeMode } from '@/context/SettingsContext';
 import { lightTheme, darkTheme } from '@/lib/theme';
+import {
+  registerForPushNotifications,
+  addNotificationListeners,
+} from '@/lib/notifications';
+
+function useResolvedColorScheme() {
+  const systemScheme = useColorScheme();
+  const { themeMode } = useSettings();
+
+  if (themeMode === 'light') return 'light';
+  if (themeMode === 'dark') return 'dark';
+  return systemScheme ?? 'light';
+}
 
 function AuthGate() {
   const { user, loading } = useAuth();
+  const { notificationsEnabled } = useSettings();
   const segments = useSegments();
+
+  // Register push notifications when user logs in
+  React.useEffect(() => {
+    if (!user || !notificationsEnabled) return;
+    registerForPushNotifications(user.uid);
+    const cleanup = addNotificationListeners();
+    return cleanup;
+  }, [user, notificationsEnabled]);
 
   React.useEffect(() => {
     if (loading) return;
@@ -36,22 +58,29 @@ function AuthGate() {
   return <Slot />;
 }
 
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  const paperTheme = colorScheme === 'dark' ? darkTheme : lightTheme;
+function AppShell() {
+  const colorScheme = useResolvedColorScheme();
+  const isDark = colorScheme === 'dark';
+  const paperTheme = isDark ? darkTheme : lightTheme;
 
   return (
     <PaperProvider theme={paperTheme}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <SettingsProvider>
-          <AuthProvider>
-            <LocationProvider>
-              <AuthGate />
-            </LocationProvider>
-          </AuthProvider>
-        </SettingsProvider>
+      <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
+        <AuthProvider>
+          <LocationProvider>
+            <AuthGate />
+          </LocationProvider>
+        </AuthProvider>
       </ThemeProvider>
     </PaperProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SettingsProvider>
+      <AppShell />
+    </SettingsProvider>
   );
 }
 
