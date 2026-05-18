@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet } from "react-native";
-import { Button } from "react-native-paper";
+import { Button, useTheme, type MD3Theme } from "react-native-paper";
 import { useFormikContext } from "formik";
 
 interface SubmitButtonProps {
@@ -19,6 +19,7 @@ const SubmitButton: React.FC<SubmitButtonProps> = ({
   icon,
 }) => {
   const { handleSubmit, isSubmitting, isValid } = useFormikContext();
+  const theme = useTheme<MD3Theme>();
   const isLoading = externalLoading ?? isSubmitting;
   const isDisabled = externalDisabled ?? (!isValid || isSubmitting);
 
@@ -29,7 +30,7 @@ const SubmitButton: React.FC<SubmitButtonProps> = ({
       loading={isLoading}
       disabled={isDisabled}
       icon={icon}
-      style={styles.button}
+      style={[styles.button, { elevation: 3 }]}
       contentStyle={styles.content}
       labelStyle={styles.label}
     >
@@ -40,15 +41,16 @@ const SubmitButton: React.FC<SubmitButtonProps> = ({
 
 const styles = StyleSheet.create({
   button: {
-    borderRadius: 12,
-    marginTop: 8,
+    borderRadius: 14,
+    marginTop: 12,
   },
   content: {
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   label: {
-    fontSize: 16,
-    fontWeight: "600",
+    fontSize: 17,
+    fontWeight: "700",
+    letterSpacing: 0.5,
   },
 });
 

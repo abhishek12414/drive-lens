@@ -10,11 +10,19 @@ import {
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebaseSetup";
 
+interface SignupData {
+  email: string;
+  password: string;
+  nickName: string;
+  age: number;
+  gender: string;
+}
+
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string) => Promise<void>;
+  signup: (data: SignupData) => Promise<void>;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
 }
@@ -39,18 +47,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     await signInWithEmailAndPassword(auth, email, password);
   };
 
-  const signup = async (email: string, password: string) => {
+  const signup = async (data: SignupData) => {
     const credential = await createUserWithEmailAndPassword(
       auth,
-      email,
-      password
+      data.email,
+      data.password
     );
     await setDoc(doc(db, "users", credential.user.uid), {
       email: credential.user.email,
-      createdAt: serverTimestamp(),
-      displayName: "",
+      nickName: data.nickName,
+      age: Number(data.age),
+      gender: data.gender,
+      displayName: data.nickName,
       avatarUrl: "",
       broadcastRadius: 10,
+      createdAt: serverTimestamp(),
     });
   };
 

@@ -1,10 +1,19 @@
 import React, { useState } from "react";
-import { StyleSheet, View, KeyboardAvoidingView, Platform } from "react-native";
+import {
+  StyleSheet,
+  View,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Pressable,
+  StatusBar,
+} from "react-native";
 import { Text, useTheme, type MD3Theme } from "react-native-paper";
 import { Formik } from "formik";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
+import AuthHeader from "@/components/AuthHeader";
 import FormField from "@/components/form/formField";
 import SubmitButton from "@/components/form/submitButton";
 import {
@@ -24,12 +33,14 @@ export default function ForgotPasswordScreen() {
     try {
       setError("");
       setSuccess(false);
-      await resetPassword(values.email);
+      await resetPassword(values.email.trim());
       setSuccess(true);
     } catch (err: any) {
       const code = err?.code;
       if (code === "auth/user-not-found") {
         setError("No account found with this email");
+      } else if (code === "auth/network-request-failed") {
+        setError("No internet connection. Check your network.");
       } else {
         setError("Something went wrong. Please try again.");
       }
@@ -37,53 +48,82 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: theme.colors.background }]}
-    >
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+
+      <AuthHeader subtitle="Reset your password" compact />
+
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
       >
-        <View style={styles.content}>
-          <View style={styles.header}>
-            <Text
-              variant="headlineLarge"
-              style={[styles.title, { color: theme.colors.primary }]}
-            >
-              Reset Password
-            </Text>
-            <Text
-              variant="bodyMedium"
-              style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}
-            >
-              Enter your email and we'll send you a link to reset your password
-            </Text>
-          </View>
-
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           {success ? (
-            <View style={styles.successContainer}>
-              <Text
-                variant="bodyLarge"
-                style={[styles.success, { color: theme.colors.primary }]}
+            <View style={styles.successCard}>
+              <View
+                style={[
+                  styles.successIcon,
+                  { backgroundColor: theme.colors.primaryContainer },
+                ]}
               >
-                Password reset email sent! Check your inbox.
+                <MaterialCommunityIcons
+                  name="email-check-outline"
+                  size={48}
+                  color={theme.colors.primary}
+                />
+              </View>
+              <Text
+                variant="titleMedium"
+                style={[styles.successTitle, { color: theme.colors.onSurface }]}
+              >
+                Check your inbox
               </Text>
               <Text
                 variant="bodyMedium"
-                style={[styles.link, { color: theme.colors.primary }]}
-                onPress={() => router.back()}
+                style={[styles.successBody, { color: theme.colors.onSurfaceVariant }]}
               >
-                Back to Login
+                We've sent a password reset link to your email. Please check
+                your inbox and follow the instructions.
               </Text>
+              <Pressable
+                onPress={() => router.back()}
+                style={[
+                  styles.backButton,
+                  { backgroundColor: theme.colors.primary },
+                ]}
+              >
+                <Text variant="labelLarge" style={styles.backButtonText}>
+                  Back to Login
+                </Text>
+              </Pressable>
             </View>
           ) : (
             <>
+              <Text
+                variant="titleLarge"
+                style={[styles.sectionTitle, { color: theme.colors.onSurface }]}
+              >
+                Forgot Password?
+              </Text>
+              <Text
+                variant="bodyMedium"
+                style={[styles.description, { color: theme.colors.onSurfaceVariant }]}
+              >
+                Enter the email address associated with your account and we'll
+                send you a link to reset your password.
+              </Text>
+
               <Formik
                 initialValues={forgotPasswordInitialValues}
                 validationSchema={forgotPasswordValidationSchema}
                 onSubmit={handleReset}
               >
-                {() => (
+                {({ handleSubmit }) => (
                   <View style={styles.form}>
                     <FormField
                       name="email"
@@ -91,36 +131,52 @@ export default function ForgotPasswordScreen() {
                       placeholder="Enter your email"
                       keyboardType="email-address"
                       autoCapitalize="none"
+                      autoComplete="email"
+                      leftIcon="email-outline"
+                      returnKeyType="go"
+                      onSubmitEditing={() => handleSubmit()}
                     />
 
                     {error !== "" && (
-                      <Text
-                        variant="bodySmall"
-                        style={[styles.error, { color: theme.colors.error }]}
+                      <View
+                        style={[
+                          styles.errorBox,
+                          { backgroundColor: theme.colors.errorContainer },
+                        ]}
                       >
-                        {error}
-                      </Text>
+                        <Text
+                          variant="bodySmall"
+                          style={[styles.errorText, { color: theme.colors.error }]}
+                        >
+                          {error}
+                        </Text>
+                      </View>
                     )}
 
-                    <SubmitButton title="Send Reset Link" />
+                    <SubmitButton title="Send Reset Link" icon="email-fast-outline" />
                   </View>
                 )}
               </Formik>
 
-              <View style={styles.footer}>
+              {/* Footer */}
+              <Pressable onPress={() => router.back()} style={styles.footer}>
+                <MaterialCommunityIcons
+                  name="arrow-left"
+                  size={18}
+                  color={theme.colors.primary}
+                />
                 <Text
                   variant="bodyMedium"
-                  style={[styles.link, { color: theme.colors.primary }]}
-                  onPress={() => router.back()}
+                  style={[styles.linkText, { color: theme.colors.primary }]}
                 >
                   Back to Login
                 </Text>
-              </View>
+              </Pressable>
             </>
           )}
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -131,42 +187,72 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  content: {
-    flex: 1,
-    justifyContent: "center",
+  scrollContent: {
     paddingHorizontal: 24,
-    gap: 32,
-  },
-  header: {
-    alignItems: "center",
-    gap: 8,
-  },
-  title: {
-    fontWeight: "700",
-  },
-  subtitle: {
-    textAlign: "center",
-    paddingHorizontal: 16,
-  },
-  form: {
-    gap: 8,
-  },
-  error: {
-    textAlign: "center",
-  },
-  successContainer: {
-    alignItems: "center",
+    paddingTop: 28,
+    paddingBottom: 40,
     gap: 16,
   },
-  success: {
+  sectionTitle: {
+    fontWeight: "700",
+  },
+  description: {
+    lineHeight: 22,
+  },
+  form: {
+    gap: 6,
+    marginTop: 4,
+  },
+  errorBox: {
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 4,
+  },
+  errorText: {
     textAlign: "center",
-    fontWeight: "600",
+    fontWeight: "500",
   },
   footer: {
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
-    gap: 12,
+    gap: 6,
+    marginTop: 8,
   },
-  link: {
-    fontWeight: "600",
+  linkText: {
+    fontWeight: "700",
+  },
+  /* Success state */
+  successCard: {
+    alignItems: "center",
+    paddingVertical: 32,
+    gap: 16,
+  },
+  successIcon: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  successTitle: {
+    fontWeight: "700",
+  },
+  successBody: {
+    textAlign: "center",
+    lineHeight: 22,
+    paddingHorizontal: 8,
+  },
+  backButton: {
+    paddingHorizontal: 32,
+    paddingVertical: 14,
+    borderRadius: 14,
+    marginTop: 12,
+  },
+  backButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
   },
 });

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { Platform } from "react-native";
 import * as Location from "expo-location";
 import { type GeoLocation } from "@/interface/alert";
 
@@ -50,6 +51,29 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   useEffect(() => {
+    // expo-location is not reliable on web; skip native location APIs
+    if (Platform.OS === "web") {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            setLocation({
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+            });
+            setLoading(false);
+          },
+          () => {
+            setError("Location permission denied");
+            setLoading(false);
+          }
+        );
+      } else {
+        setError("Geolocation not supported");
+        setLoading(false);
+      }
+      return;
+    }
+
     let subscription: Location.LocationSubscription | null = null;
 
     (async () => {

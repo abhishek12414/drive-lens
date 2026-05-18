@@ -5,6 +5,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
 } from "react-native";
 import {
   Appbar,
@@ -16,15 +17,18 @@ import {
   Dialog,
   Portal,
   Snackbar,
+  Surface,
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 import { db } from "@/lib/firebaseSetup";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation } from "@/context/LocationContext";
+import { useSettings } from "@/context/SettingsContext";
 import { AlertType, ALERT_TYPE_CONFIG } from "@/constants/alertTypes";
 
 const RADIUS_OPTIONS = [5, 10, 15, 20];
@@ -33,15 +37,18 @@ export default function BroadcastScreen() {
   const theme = useTheme<MD3Theme>();
   const { user } = useAuth();
   const { location } = useLocation();
+  const { broadcastRadius } = useSettings();
 
   const [message, setMessage] = useState("");
   const [alertType, setAlertType] = useState<AlertType>(AlertType.GENERAL);
-  const [radius, setRadius] = useState(10);
+  const [radius, setRadius] = useState(broadcastRadius);
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [sending, setSending] = useState(false);
   const [snackbar, setSnackbar] = useState({ visible: false, message: "" });
 
   const canSend = message.trim().length > 0 && location;
+  const charWarning = message.length >= 260;
+  const selectedConfig = ALERT_TYPE_CONFIG[alertType];
 
   const handleSend = async () => {
     setConfirmVisible(false);
@@ -51,7 +58,8 @@ export default function BroadcastScreen() {
       setSending(true);
       await addDoc(collection(db, "alerts"), {
         userId: user.uid,
-        userDisplayName: user.displayName || user.email?.split("@")[0] || "Driver",
+        userDisplayName:
+          user.displayName || user.email?.split("@")[0] || "Driver",
         message: message.trim(),
         type: alertType,
         location: {
@@ -64,7 +72,7 @@ export default function BroadcastScreen() {
 
       setMessage("");
       setAlertType(AlertType.GENERAL);
-      setRadius(10);
+      setRadius(broadcastRadius);
       setSnackbar({ visible: true, message: "Alert broadcast sent!" });
     } catch {
       setSnackbar({
@@ -89,11 +97,19 @@ export default function BroadcastScreen() {
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       edges={["top"]}
     >
+      <StatusBar
+        barStyle={theme.dark ? "light-content" : "dark-content"}
+        backgroundColor={theme.colors.background}
+      />
+
       <Appbar.Header
         style={{ backgroundColor: theme.colors.background }}
         elevated={false}
       >
-        <Appbar.Content title="Broadcast Alert" titleStyle={styles.headerTitle} />
+        <Appbar.Content
+          title="Broadcast Alert"
+          titleStyle={styles.headerTitle}
+        />
       </Appbar.Header>
 
       <KeyboardAvoidingView
@@ -103,12 +119,19 @@ export default function BroadcastScreen() {
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           {/* Alert Type Selection */}
-          <View style={styles.section}>
+          <Surface
+            style={[
+              styles.sectionCard,
+              { backgroundColor: theme.colors.surfaceVariant + "30" },
+            ]}
+            elevation={0}
+          >
             <Text
               variant="titleSmall"
-              style={{ color: theme.colors.onSurface }}
+              style={[styles.sectionLabel, { color: theme.colors.onSurface }]}
             >
               Alert Type
             </Text>
@@ -131,13 +154,19 @@ export default function BroadcastScreen() {
                 </Chip>
               ))}
             </View>
-          </View>
+          </Surface>
 
           {/* Message Input */}
-          <View style={styles.section}>
+          <Surface
+            style={[
+              styles.sectionCard,
+              { backgroundColor: theme.colors.surfaceVariant + "30" },
+            ]}
+            elevation={0}
+          >
             <Text
               variant="titleSmall"
-              style={{ color: theme.colors.onSurface }}
+              style={[styles.sectionLabel, { color: theme.colors.onSurface }]}
             >
               Message
             </Text>
@@ -154,17 +183,30 @@ export default function BroadcastScreen() {
             />
             <Text
               variant="bodySmall"
-              style={[styles.charCount, { color: theme.colors.onSurfaceVariant }]}
+              style={[
+                styles.charCount,
+                {
+                  color: charWarning
+                    ? theme.colors.error
+                    : theme.colors.onSurfaceVariant,
+                },
+              ]}
             >
               {message.length}/280
             </Text>
-          </View>
+          </Surface>
 
           {/* Radius Selection */}
-          <View style={styles.section}>
+          <Surface
+            style={[
+              styles.sectionCard,
+              { backgroundColor: theme.colors.surfaceVariant + "30" },
+            ]}
+            elevation={0}
+          >
             <Text
               variant="titleSmall"
-              style={{ color: theme.colors.onSurface }}
+              style={[styles.sectionLabel, { color: theme.colors.onSurface }]}
             >
               Broadcast Radius
             </Text>
@@ -175,19 +217,30 @@ export default function BroadcastScreen() {
                   selected={radius === r}
                   onPress={() => setRadius(r)}
                   style={styles.radiusChip}
+                  icon={radius === r ? "check" : "map-marker-radius"}
                 >
                   {r}km
                 </Chip>
               ))}
             </View>
-          </View>
+          </Surface>
 
-          {/* Location Status */}
+          {/* Location Warning */}
           {!location && (
-            <View style={styles.warning}>
+            <View
+              style={[
+                styles.warningBox,
+                { backgroundColor: theme.colors.errorContainer },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="map-marker-off"
+                size={18}
+                color={theme.colors.error}
+              />
               <Text
                 variant="bodySmall"
-                style={{ color: theme.colors.error }}
+                style={{ color: theme.colors.error, flex: 1 }}
               >
                 Location not available. Enable location to broadcast.
               </Text>
@@ -201,7 +254,7 @@ export default function BroadcastScreen() {
             disabled={!canSend || sending}
             loading={sending}
             icon="broadcast"
-            style={styles.sendButton}
+            style={[styles.sendButton, { elevation: 3 }]}
             contentStyle={styles.sendButtonContent}
             labelStyle={styles.sendButtonLabel}
           >
@@ -221,7 +274,7 @@ export default function BroadcastScreen() {
             <Text variant="bodyMedium">
               This will send a{" "}
               <Text style={{ fontWeight: "700" }}>
-                {ALERT_TYPE_CONFIG[alertType].label}
+                {selectedConfig.label}
               </Text>{" "}
               alert to all drivers within {radius}km of your location.
             </Text>
@@ -256,15 +309,21 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingBottom: 32,
-    gap: 24,
+    gap: 16,
   },
-  section: {
+  sectionCard: {
+    borderRadius: 16,
+    padding: 16,
     gap: 10,
   },
+  sectionLabel: {
+    fontWeight: "600",
+    marginBottom: 2,
+  },
   segmented: {
-    marginTop: 4,
+    marginTop: 2,
   },
   chipRow: {
     flexDirection: "row",
@@ -282,26 +341,34 @@ const styles = StyleSheet.create({
   },
   charCount: {
     textAlign: "right",
+    fontWeight: "600",
   },
   radiusRow: {
     flexDirection: "row",
     gap: 8,
+    flexWrap: "wrap",
   },
   radiusChip: {
     borderRadius: 20,
   },
-  warning: {
-    paddingHorizontal: 4,
+  warningBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   sendButton: {
-    borderRadius: 12,
-    marginTop: 8,
+    borderRadius: 14,
+    marginTop: 4,
   },
   sendButtonContent: {
     paddingVertical: 8,
   },
   sendButtonLabel: {
-    fontSize: 16,
-    fontWeight: "600",
+    fontSize: 17,
+    fontWeight: "700",
+    letterSpacing: 0.3,
   },
 });

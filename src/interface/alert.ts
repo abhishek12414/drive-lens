@@ -21,6 +21,9 @@ export interface UserProfile {
   uid: string;
   email: string;
   displayName: string;
+  nickName: string;
+  age: number;
+  gender: "male" | "female" | "other";
   avatarUrl: string;
   broadcastRadius: number;
   createdAt: Date;

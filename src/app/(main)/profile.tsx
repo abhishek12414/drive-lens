@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { StyleSheet, View, ScrollView } from "react-native";
+import { StyleSheet, View, ScrollView, StatusBar } from "react-native";
 import {
   Appbar,
   Avatar,
@@ -11,13 +11,15 @@ import {
   Divider,
   RadioButton,
   Chip,
+  Dialog,
+  Portal,
   Snackbar,
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
-
+import * as WebBrowser from "expo-web-browser";
 import { db } from "@/lib/firebaseSetup";
 import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/context/SettingsContext";
@@ -25,6 +27,8 @@ import { appName } from "@/constants";
 import { formatDate } from "@/helpers/date";
 
 const RADIUS_OPTIONS = [5, 10, 15, 20];
+const TERMS_URL = "https://drivelens.app/terms";
+const PRIVACY_URL = "https://drivelens.app/privacy";
 
 export default function ProfileScreen() {
   const theme = useTheme<MD3Theme>();
@@ -39,15 +43,23 @@ export default function ProfileScreen() {
   } = useSettings();
 
   const [displayName, setDisplayName] = useState("");
+  const [nickName, setNickName] = useState("");
+  const [age, setAge] = useState("");
+  const [gender, setGender] = useState("");
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
   const [snackbar, setSnackbar] = useState({ visible: false, message: "" });
 
   useEffect(() => {
     if (!user) return;
     getDoc(doc(db, "users", user.uid)).then((snap) => {
       if (snap.exists()) {
-        setDisplayName(snap.data().displayName || "");
+        const data = snap.data();
+        setDisplayName(data.displayName || "");
+        setNickName(data.nickName || "");
+        setAge(data.age ? String(data.age) : "");
+        setGender(data.gender || "");
       }
     });
   }, [user]);
@@ -69,6 +81,7 @@ export default function ProfileScreen() {
   };
 
   const handleLogout = async () => {
+    setLogoutDialogVisible(false);
     try {
       await logout();
     } catch {
@@ -76,18 +89,40 @@ export default function ProfileScreen() {
     }
   };
 
-  const initials = (displayName || user?.email || "?")
+  const handleOpenUrl = async (url: string) => {
+    try {
+      await WebBrowser.openBrowserAsync(url);
+    } catch {
+      setSnackbar({ visible: true, message: "Could not open link" });
+    }
+  };
+
+  const initials = (displayName || nickName || user?.email || "?")
     .split(" ")
     .map((w) => w[0])
     .join("")
     .toUpperCase()
     .slice(0, 2);
 
+  const genderLabel =
+    gender === "male"
+      ? "Male"
+      : gender === "female"
+        ? "Female"
+        : gender === "other"
+          ? "Other"
+          : "";
+
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       edges={["top"]}
     >
+      <StatusBar
+        barStyle={theme.dark ? "light-content" : "dark-content"}
+        backgroundColor={theme.colors.background}
+      />
+
       <Appbar.Header
         style={{ backgroundColor: theme.colors.background }}
         elevated={false}
@@ -95,16 +130,27 @@ export default function ProfileScreen() {
         <Appbar.Content title="Profile" titleStyle={styles.headerTitle} />
       </Appbar.Header>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Profile Section */}
-        <View style={styles.profileSection}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Profile Card */}
+        <View
+          style={[
+            styles.profileCard,
+            { backgroundColor: theme.colors.primary + "10" },
+          ]}
+        >
           <Avatar.Text
             size={80}
             label={initials}
             style={{ backgroundColor: theme.colors.primary }}
           />
-          <Text variant="titleLarge" style={{ color: theme.colors.onSurface }}>
-            {displayName || "Driver"}
+          <Text
+            variant="titleLarge"
+            style={[styles.profileName, { color: theme.colors.onSurface }]}
+          >
+            {displayName || nickName || "Driver"}
           </Text>
           <Text
             variant="bodyMedium"
@@ -112,6 +158,30 @@ export default function ProfileScreen() {
           >
             {user?.email}
           </Text>
+
+          {/* Info chips row */}
+          <View style={styles.infoRow}>
+            {nickName !== "" && (
+              <Chip
+                icon="account-outline"
+                compact
+                style={styles.infoChip}
+              >
+                {nickName}
+              </Chip>
+            )}
+            {age !== "" && (
+              <Chip icon="calendar-account-outline" compact style={styles.infoChip}>
+                {age} yrs
+              </Chip>
+            )}
+            {genderLabel !== "" && (
+              <Chip icon="gender-male-female" compact style={styles.infoChip}>
+                {genderLabel}
+              </Chip>
+            )}
+          </View>
+
           <Text
             variant="bodySmall"
             style={{ color: theme.colors.onSurfaceVariant }}
@@ -223,7 +293,10 @@ export default function ProfileScreen() {
           <Divider />
 
           <View style={styles.radiusSetting}>
-            <Text variant="bodyMedium" style={{ color: theme.colors.onSurface }}>
+            <Text
+              variant="bodyMedium"
+              style={{ color: theme.colors.onSurface }}
+            >
               Default Broadcast Radius
             </Text>
             <View style={styles.radiusRow}>
@@ -241,7 +314,7 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* App Info */}
+        {/* About */}
         <View
           style={[
             styles.section,
@@ -257,7 +330,9 @@ export default function ProfileScreen() {
           <List.Item
             title={appName}
             description="Version 1.0.0"
-            left={(props) => <List.Icon {...props} icon="information-outline" />}
+            left={(props) => (
+              <List.Icon {...props} icon="information-outline" />
+            )}
           />
           <Divider />
           <List.Item
@@ -265,29 +340,59 @@ export default function ProfileScreen() {
             left={(props) => (
               <List.Icon {...props} icon="file-document-outline" />
             )}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => {}}
+            right={(props) => (
+              <List.Icon {...props} icon="chevron-right" />
+            )}
+            onPress={() => handleOpenUrl(TERMS_URL)}
           />
           <Divider />
           <List.Item
             title="Privacy Policy"
-            left={(props) => <List.Icon {...props} icon="shield-check-outline" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => {}}
+            left={(props) => (
+              <List.Icon {...props} icon="shield-check-outline" />
+            )}
+            right={(props) => (
+              <List.Icon {...props} icon="chevron-right" />
+            )}
+            onPress={() => handleOpenUrl(PRIVACY_URL)}
           />
         </View>
 
         {/* Logout */}
         <Button
           mode="outlined"
-          onPress={handleLogout}
+          onPress={() => setLogoutDialogVisible(true)}
           icon="logout"
           textColor={theme.colors.error}
           style={[styles.logoutButton, { borderColor: theme.colors.error }]}
+          contentStyle={styles.logoutContent}
         >
           Log Out
         </Button>
       </ScrollView>
+
+      {/* Logout Confirmation Dialog */}
+      <Portal>
+        <Dialog
+          visible={logoutDialogVisible}
+          onDismiss={() => setLogoutDialogVisible(false)}
+        >
+          <Dialog.Title>Log Out</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium">
+              Are you sure you want to log out of Drive Lens?
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setLogoutDialogVisible(false)}>
+              Cancel
+            </Button>
+            <Button onPress={handleLogout} textColor={theme.colors.error}>
+              Log Out
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
 
       <Snackbar
         visible={snackbar.visible}
@@ -312,10 +417,26 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     gap: 16,
   },
-  profileSection: {
+  profileCard: {
     alignItems: "center",
     paddingVertical: 24,
+    paddingHorizontal: 16,
+    borderRadius: 20,
     gap: 6,
+  },
+  profileName: {
+    fontWeight: "700",
+    marginTop: 8,
+  },
+  infoRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 8,
+  },
+  infoChip: {
+    borderRadius: 20,
   },
   section: {
     borderRadius: 16,
@@ -347,5 +468,8 @@ const styles = StyleSheet.create({
   logoutButton: {
     borderRadius: 12,
     marginTop: 8,
+  },
+  logoutContent: {
+    paddingVertical: 4,
   },
 });

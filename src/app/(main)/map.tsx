@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, ScrollView, StatusBar } from "react-native";
 import {
   Appbar,
   Chip,
@@ -7,11 +7,13 @@ import {
   Card,
   IconButton,
   Searchbar,
+  Surface,
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MapView, { Marker, Circle, PROVIDER_DEFAULT } from "react-native-maps";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 import { useLocation } from "@/context/LocationContext";
 
@@ -40,7 +42,7 @@ const SAMPLE_RESOURCES: NearbyResource[] = [];
 
 export default function MapScreen() {
   const theme = useTheme<MD3Theme>();
-  const { location, loading, error } = useLocation();
+  const { location, error } = useLocation();
   const [selectedType, setSelectedType] = useState<ResourceType>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [showList, setShowList] = useState(false);
@@ -69,20 +71,32 @@ export default function MapScreen() {
         style={[styles.container, { backgroundColor: theme.colors.background }]}
         edges={["top"]}
       >
-        <View style={styles.centerContent}>
-          <IconButton
-            icon="map-marker-off"
-            size={64}
-            iconColor={theme.colors.error}
-          />
-          <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
+        <View style={styles.errorContainer}>
+          <Surface
+            style={[
+              styles.errorIconCircle,
+              { backgroundColor: theme.colors.errorContainer },
+            ]}
+            elevation={0}
+          >
+            <MaterialCommunityIcons
+              name="map-marker-off"
+              size={48}
+              color={theme.colors.error}
+            />
+          </Surface>
+          <Text
+            variant="titleMedium"
+            style={[styles.errorTitle, { color: theme.colors.onSurface }]}
+          >
             Location Access Required
           </Text>
           <Text
             variant="bodyMedium"
-            style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}
+            style={[styles.errorSubtitle, { color: theme.colors.onSurfaceVariant }]}
           >
-            Please enable location permissions to see nearby resources
+            Please enable location permissions in your device settings to see
+            nearby resources.
           </Text>
         </View>
       </SafeAreaView>
@@ -101,6 +115,11 @@ export default function MapScreen() {
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       edges={["top"]}
     >
+      <StatusBar
+        barStyle={theme.dark ? "light-content" : "dark-content"}
+        backgroundColor={theme.colors.background}
+      />
+
       <Appbar.Header
         style={{ backgroundColor: theme.colors.background }}
         elevated={false}
@@ -117,11 +136,18 @@ export default function MapScreen() {
         placeholder="Search nearby..."
         value={searchQuery}
         onChangeText={setSearchQuery}
-        style={[styles.searchbar, { backgroundColor: theme.colors.surfaceVariant }]}
+        style={[
+          styles.searchbar,
+          { backgroundColor: theme.colors.surfaceVariant },
+        ]}
         inputStyle={{ color: theme.colors.onSurface }}
       />
 
-      <View style={styles.chipRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipRow}
+      >
         {RESOURCE_TYPES.map((type) => (
           <Chip
             key={type.key}
@@ -134,26 +160,38 @@ export default function MapScreen() {
             {type.label}
           </Chip>
         ))}
-      </View>
+      </ScrollView>
 
       {showList ? (
-        <View style={styles.listContainer}>
+        <ScrollView
+          style={styles.listContainer}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+        >
           {filteredResources.length === 0 ? (
-            <View style={styles.centerContent}>
-              <IconButton
-                icon="map-search"
-                size={48}
-                iconColor={theme.colors.onSurfaceVariant}
-              />
+            <View style={styles.emptyList}>
+              <Surface
+                style={[
+                  styles.emptyIconCircle,
+                  { backgroundColor: theme.colors.surfaceVariant },
+                ]}
+                elevation={0}
+              >
+                <MaterialCommunityIcons
+                  name="map-search"
+                  size={40}
+                  color={theme.colors.onSurfaceVariant}
+                />
+              </Surface>
               <Text
-                variant="bodyLarge"
-                style={{ color: theme.colors.onSurfaceVariant }}
+                variant="titleSmall"
+                style={[styles.emptyTitle, { color: theme.colors.onSurface }]}
               >
                 No resources found nearby
               </Text>
               <Text
                 variant="bodySmall"
-                style={{ color: theme.colors.onSurfaceVariant }}
+                style={[styles.emptySubtitle, { color: theme.colors.onSurfaceVariant }]}
               >
                 Try expanding your search or check back later
               </Text>
@@ -162,7 +200,10 @@ export default function MapScreen() {
             filteredResources.map((resource) => (
               <Card
                 key={resource.id}
-                style={[styles.resourceCard, { backgroundColor: theme.colors.surface }]}
+                style={[
+                  styles.resourceCard,
+                  { backgroundColor: theme.colors.surface },
+                ]}
                 mode="elevated"
                 onPress={() => setSelectedResource(resource)}
               >
@@ -176,11 +217,18 @@ export default function MapScreen() {
                       iconColor={theme.colors.primary}
                     />
                   )}
+                  right={(props) => (
+                    <IconButton
+                      {...props}
+                      icon="chevron-right"
+                      iconColor={theme.colors.onSurfaceVariant}
+                    />
+                  )}
                 />
               </Card>
             ))
           )}
-        </View>
+        </ScrollView>
       ) : (
         <View style={styles.mapContainer}>
           <MapView
@@ -255,9 +303,8 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   chipRow: {
-    flexDirection: "row",
     paddingHorizontal: 16,
-    paddingBottom: 8,
+    paddingBottom: 10,
     gap: 8,
   },
   filterChip: {
@@ -271,21 +318,37 @@ const styles = StyleSheet.create({
   },
   listContainer: {
     flex: 1,
-    paddingHorizontal: 16,
-    gap: 8,
   },
-  centerContent: {
+  listContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 20,
+    gap: 10,
+  },
+  emptyList: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    gap: 4,
+    paddingTop: 80,
+    gap: 10,
   },
-  subtitle: {
+  emptyIconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  emptyTitle: {
+    fontWeight: "700",
+  },
+  emptySubtitle: {
     textAlign: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 24,
+    lineHeight: 20,
   },
   resourceCard: {
-    borderRadius: 12,
+    borderRadius: 14,
   },
   bottomCard: {
     position: "absolute",
@@ -293,5 +356,27 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     borderRadius: 16,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 32,
+    gap: 12,
+  },
+  errorIconCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  errorTitle: {
+    fontWeight: "700",
+  },
+  errorSubtitle: {
+    textAlign: "center",
+    lineHeight: 22,
   },
 });
