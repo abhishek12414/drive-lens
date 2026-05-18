@@ -1,0 +1,99 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+import * as Location from "expo-location";
+import { type GeoLocation } from "@/interface/alert";
+
+interface LocationContextType {
+  location: GeoLocation | null;
+  loading: boolean;
+  error: string | null;
+  requestPermission: () => Promise<boolean>;
+  refreshLocation: () => Promise<void>;
+}
+
+const LocationContext = createContext<LocationContextType | undefined>(
+  undefined
+);
+
+export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const [location, setLocation] = useState<GeoLocation | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const requestPermission = async (): Promise<boolean> => {
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== "granted") {
+      setError("Location permission denied");
+      return false;
+    }
+    setError(null);
+    return true;
+  };
+
+  const refreshLocation = async () => {
+    try {
+      setLoading(true);
+      const current = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      setLocation({
+        latitude: current.coords.latitude,
+        longitude: current.coords.longitude,
+      });
+      setError(null);
+    } catch {
+      setError("Could not get location");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let subscription: Location.LocationSubscription | null = null;
+
+    (async () => {
+      const granted = await requestPermission();
+      if (!granted) {
+        setLoading(false);
+        return;
+      }
+
+      await refreshLocation();
+
+      subscription = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.Balanced,
+          distanceInterval: 100,
+          timeInterval: 30000,
+        },
+        (loc) => {
+          setLocation({
+            latitude: loc.coords.latitude,
+            longitude: loc.coords.longitude,
+          });
+        }
+      );
+    })();
+
+    return () => {
+      subscription?.remove();
+    };
+  }, []);
+
+  return (
+    <LocationContext.Provider
+      value={{ location, loading, error, requestPermission, refreshLocation }}
+    >
+      {children}
+    </LocationContext.Provider>
+  );
+};
+
+export const useLocation = () => {
+  const context = useContext(LocationContext);
+  if (!context) {
+    throw new Error("useLocation must be used within a LocationProvider");
+  }
+  return context;
+};
