@@ -1,14 +1,13 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { type User } from "firebase/auth";
 import {
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
-  signOut,
-  type User,
-} from "firebase/auth";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
-import { auth, db } from "@/lib/firebaseSetup";
+  loginUser,
+  signupUser,
+  logoutUser,
+  sendResetEmail,
+  subscribeToAuthState,
+} from "@/api/auth";
+import { createUserProfile } from "@/api/users";
 
 interface SignupData {
   email: string;
@@ -36,41 +35,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+    return subscribeToAuthState((firebaseUser) => {
       setUser(firebaseUser);
       setLoading(false);
     });
-    return unsubscribe;
   }, []);
 
   const login = async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, email, password);
+    await loginUser(email, password);
   };
 
   const signup = async (data: SignupData) => {
-    const credential = await createUserWithEmailAndPassword(
-      auth,
-      data.email,
-      data.password
-    );
-    await setDoc(doc(db, "users", credential.user.uid), {
-      email: credential.user.email,
+    const credential = await signupUser(data.email, data.password);
+    await createUserProfile(credential.user.uid, {
+      email: credential.user.email ?? data.email,
       nickName: data.nickName,
       age: Number(data.age),
       gender: data.gender,
       displayName: data.nickName,
-      avatarUrl: "",
-      broadcastRadius: 10,
-      createdAt: serverTimestamp(),
     });
   };
 
   const logout = async () => {
-    await signOut(auth);
+    await logoutUser();
   };
 
   const resetPassword = async (email: string) => {
-    await sendPasswordResetEmail(auth, email);
+    await sendResetEmail(email);
   };
 
   return (

@@ -22,10 +22,9 @@ import {
   type MD3Theme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
-import { db } from "@/lib/firebaseSetup";
+import { createAlert } from "@/api/alerts";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation } from "@/context/LocationContext";
 import { useSettings } from "@/context/SettingsContext";
@@ -56,7 +55,7 @@ export default function BroadcastScreen() {
 
     try {
       setSending(true);
-      await addDoc(collection(db, "alerts"), {
+      await createAlert({
         userId: user.uid,
         userDisplayName:
           user.displayName || user.email?.split("@")[0] || "Driver",
@@ -67,7 +66,6 @@ export default function BroadcastScreen() {
           longitude: location.longitude,
         },
         radius,
-        createdAt: serverTimestamp(),
       });
 
       setMessage("");

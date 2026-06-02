@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { StyleSheet, View, ScrollView, StatusBar } from "react-native";
 import {
   Appbar,
@@ -12,10 +12,11 @@ import {
   type MD3Theme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
-import MapView, { Marker, Circle, PROVIDER_DEFAULT } from "react-native-maps";
+import MapView, { Marker, Circle } from "react-native-maps";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 import { useLocation } from "@/context/LocationContext";
+import { formatDistance, getDistanceKm } from "@/helpers/geo";
 
 const RESOURCE_TYPES = [
   { key: "all", label: "All", icon: "layers" },
@@ -37,6 +38,13 @@ interface NearbyResource {
   distance?: string;
 }
 
+const TYPE_LABELS: Record<string, string> = {
+  gas: "Gas Station",
+  mechanic: "Mechanic",
+  wash: "Car Wash",
+  parking: "Parking",
+};
+
 // Placeholder data — will be replaced with Firestore/Google Places data
 const SAMPLE_RESOURCES: NearbyResource[] = [];
 
@@ -44,11 +52,33 @@ export default function MapScreen() {
   const theme = useTheme<MD3Theme>();
   const { location, error } = useLocation();
   const [selectedType, setSelectedType] = useState<ResourceType>("all");
+  const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [showList, setShowList] = useState(false);
   const [selectedResource, setSelectedResource] =
     useState<NearbyResource | null>(null);
   const mapRef = useRef<MapView>(null);
+
+  // 300ms debounce on search input (doc 05B §6)
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchQuery(searchInput), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // Animate map camera when a resource is selected (doc 05C §7)
+  useEffect(() => {
+    if (selectedResource && mapRef.current && !showList) {
+      mapRef.current.animateToRegion(
+        {
+          latitude: selectedResource.latitude - 0.005,
+          longitude: selectedResource.longitude,
+          latitudeDelta: 0.02,
+          longitudeDelta: 0.02,
+        },
+        500
+      );
+    }
+  }, [selectedResource, showList]);
 
   const filteredResources = SAMPLE_RESOURCES.filter((r) => {
     const matchesType = selectedType === "all" || r.type === selectedType;
@@ -134,8 +164,8 @@ export default function MapScreen() {
 
       <Searchbar
         placeholder="Search nearby..."
-        value={searchQuery}
-        onChangeText={setSearchQuery}
+        value={searchInput}
+        onChangeText={setSearchInput}
         style={[
           styles.searchbar,
           { backgroundColor: theme.colors.surfaceVariant },
@@ -209,7 +239,7 @@ export default function MapScreen() {
               >
                 <Card.Title
                   title={resource.name}
-                  subtitle={resource.distance}
+                  subtitle={location ? `~${formatDistance(getDistanceKm({ latitude: resource.latitude, longitude: resource.longitude }, location))}` : TYPE_LABELS[resource.type] ?? resource.type}
                   left={(props) => (
                     <IconButton
                       {...props}
@@ -234,10 +264,10 @@ export default function MapScreen() {
           <MapView
             ref={mapRef}
             style={styles.map}
-            provider={PROVIDER_DEFAULT}
             initialRegion={defaultRegion}
             showsUserLocation
             showsMyLocationButton
+            onPress={() => setSelectedResource(null)}
           >
             {location && (
               <Circle
@@ -272,12 +302,13 @@ export default function MapScreen() {
             >
               <Card.Title
                 title={selectedResource.name}
-                subtitle={`${selectedResource.type} ${selectedResource.distance ? `• ${selectedResource.distance}` : ""}`}
+                subtitle={`${TYPE_LABELS[selectedResource.type] ?? selectedResource.type}${location ? ` • ~${formatDistance(getDistanceKm({ latitude: selectedResource.latitude, longitude: selectedResource.longitude }, location))}` : ""}`}
                 right={(props) => (
                   <IconButton
                     {...props}
                     icon="close"
                     onPress={() => setSelectedResource(null)}
+                    accessibilityLabel="Close resource details"
                   />
                 )}
               />

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { StyleSheet, View, ScrollView, StatusBar } from "react-native";
 import {
   Appbar,
@@ -15,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 import { useLocation } from "@/context/LocationContext";
+import { formatDistance, getDistanceKm } from "@/helpers/geo";
 
 const RESOURCE_TYPES = [
   { key: "all", label: "All", icon: "layers" },
@@ -36,13 +37,27 @@ interface NearbyResource {
   distance?: string;
 }
 
+const TYPE_LABELS: Record<string, string> = {
+  gas: "Gas Station",
+  mechanic: "Mechanic",
+  wash: "Car Wash",
+  parking: "Parking",
+};
+
 const SAMPLE_RESOURCES: NearbyResource[] = [];
 
 export default function MapScreenWeb() {
   const theme = useTheme<MD3Theme>();
   const { location, error } = useLocation();
   const [selectedType, setSelectedType] = useState<ResourceType>("all");
+  const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+
+  // 300ms debounce on search input (doc 05B §6)
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchQuery(searchInput), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   const filteredResources = SAMPLE_RESOURCES.filter((r) => {
     const matchesType = selectedType === "all" || r.type === selectedType;
@@ -118,8 +133,8 @@ export default function MapScreenWeb() {
 
       <Searchbar
         placeholder="Search nearby..."
-        value={searchQuery}
-        onChangeText={setSearchQuery}
+        value={searchInput}
+        onChangeText={setSearchInput}
         style={[
           styles.searchbar,
           { backgroundColor: theme.colors.surfaceVariant },
@@ -216,7 +231,7 @@ export default function MapScreenWeb() {
             >
               <Card.Title
                 title={resource.name}
-                subtitle={resource.distance}
+                subtitle={location ? `~${formatDistance(getDistanceKm({ latitude: resource.latitude, longitude: resource.longitude }, location))}` : TYPE_LABELS[resource.type] ?? resource.type}
                 left={(props) => (
                   <IconButton
                     {...props}

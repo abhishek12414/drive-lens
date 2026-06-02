@@ -93,13 +93,24 @@ export default function SignupScreen() {
         gender: values.gender,
       });
     } catch (err: any) {
-      const code = err?.code;
+      const code: string = err?.code ?? "";
       if (code === "auth/email-already-in-use") {
         setError("An account with this email already exists");
       } else if (code === "auth/weak-password") {
         setError("Password is too weak");
+      } else if (code === "auth/operation-not-allowed") {
+        setError("Email/password sign-up is not enabled. Contact support.");
+      } else if (
+        code === "auth/network-request-failed" ||
+        code === "unavailable"
+      ) {
+        setError("No internet connection. Check your network.");
+      } else if (code === "auth/too-many-requests") {
+        setError("Too many attempts. Please try again later.");
+      } else if (code === "permission-denied") {
+        setError("Unable to create profile. Please try again.");
       } else {
-        setError("Something went wrong. Please try again.");
+        setError(err?.message ?? "Something went wrong. Please try again.");
       }
     }
   };

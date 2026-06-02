@@ -36,13 +36,15 @@ export default function ForgotPasswordScreen() {
       await resetPassword(values.email.trim());
       setSuccess(true);
     } catch (err: any) {
-      const code = err?.code;
+      const code: string = err?.code ?? "";
       if (code === "auth/user-not-found") {
         setError("No account found with this email");
       } else if (code === "auth/network-request-failed") {
         setError("No internet connection. Check your network.");
+      } else if (code === "auth/too-many-requests") {
+        setError("Too many attempts. Please try again later.");
       } else {
-        setError("Something went wrong. Please try again.");
+        setError(err?.message ?? "Something went wrong. Please try again.");
       }
     }
   };

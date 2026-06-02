@@ -1,11 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { StyleSheet, View, ScrollView, StatusBar } from "react-native";
 import {
   Appbar,
-  Avatar,
   Text,
-  TextInput,
   Button,
+  TextInput,
   List,
   Switch,
   Divider,
@@ -13,18 +12,21 @@ import {
   Chip,
   Dialog,
   Portal,
+  Surface,
   Snackbar,
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { router } from "expo-router";
+import { useFocusEffect } from "@react-navigation/native";
 import * as WebBrowser from "expo-web-browser";
-import { db } from "@/lib/firebaseSetup";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { getUserProfile, updateUserProfile } from "@/api/users";
 import { useAuth } from "@/context/AuthContext";
+import { useLocation } from "@/context/LocationContext";
 import { useSettings } from "@/context/SettingsContext";
 import { appName } from "@/constants";
-import { formatDate } from "@/helpers/date";
 
 const RADIUS_OPTIONS = [5, 10, 15, 20];
 const TERMS_URL = "https://drivelens.app/terms";
@@ -33,6 +35,7 @@ const PRIVACY_URL = "https://drivelens.app/privacy";
 export default function ProfileScreen() {
   const theme = useTheme<MD3Theme>();
   const { user, logout } = useAuth();
+  const { location } = useLocation();
   const {
     themeMode,
     updateThemeMode,
@@ -42,41 +45,48 @@ export default function ProfileScreen() {
     updateBroadcastRadius,
   } = useSettings();
 
-  const [displayName, setDisplayName] = useState("");
   const [nickName, setNickName] = useState("");
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("");
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [vehiclePlate, setVehiclePlate] = useState("");
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
+  const [plateDialogVisible, setPlateDialogVisible] = useState(false);
+  const [plateInput, setPlateInput] = useState("");
+  const [plateSaving, setPlateSaving] = useState(false);
   const [snackbar, setSnackbar] = useState({ visible: false, message: "" });
+  const [locationUpdatedAt] = useState(() => new Date());
 
-  useEffect(() => {
-    if (!user) return;
-    getDoc(doc(db, "users", user.uid)).then((snap) => {
-      if (snap.exists()) {
-        const data = snap.data();
-        setDisplayName(data.displayName || "");
-        setNickName(data.nickName || "");
-        setAge(data.age ? String(data.age) : "");
-        setGender(data.gender || "");
-      }
-    });
-  }, [user]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!user) return;
+      getUserProfile(user.uid)
+        .then((profile) => {
+          if (profile) {
+            setNickName(profile.nickName || "");
+            setAge(profile.age ? String(profile.age) : "");
+            setGender(profile.gender || "");
+            setVehiclePlate(profile.vehiclePlate || "");
+          }
+        })
+        .catch(() => {});
+    }, [user])
+  );
 
-  const handleSaveProfile = async () => {
-    if (!user) return;
+  const handleSavePlate = async () => {
+    if (!user || !plateInput.trim()) return;
     try {
-      setSaving(true);
-      await updateDoc(doc(db, "users", user.uid), {
-        displayName: displayName.trim(),
+      setPlateSaving(true);
+      await updateUserProfile(user.uid, {
+        vehiclePlate: plateInput.trim().toUpperCase(),
       });
-      setEditing(false);
-      setSnackbar({ visible: true, message: "Profile updated" });
+      setVehiclePlate(plateInput.trim().toUpperCase());
+      setPlateDialogVisible(false);
+      setPlateInput("");
+      setSnackbar({ visible: true, message: "Registration plate updated" });
     } catch {
-      setSnackbar({ visible: true, message: "Failed to save" });
+      setSnackbar({ visible: true, message: "Failed to update plate" });
     } finally {
-      setSaving(false);
+      setPlateSaving(false);
     }
   };
 
@@ -97,21 +107,20 @@ export default function ProfileScreen() {
     }
   };
 
-  const initials = (displayName || nickName || user?.email || "?")
-    .split(" ")
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-
   const genderLabel =
     gender === "male"
-      ? "Male"
+      ? "male"
       : gender === "female"
-        ? "Female"
+        ? "female"
         : gender === "other"
-          ? "Other"
+          ? "other"
           : "";
+
+  const formatTimestamp = (date: Date) => {
+    const d = date;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  };
 
   return (
     <SafeAreaView
@@ -127,7 +136,7 @@ export default function ProfileScreen() {
         style={{ backgroundColor: theme.colors.background }}
         elevated={false}
       >
-        <Appbar.Content title="Profile" titleStyle={styles.headerTitle} />
+        <Appbar.Content title="My Profile" titleStyle={styles.headerTitle} />
       </Appbar.Header>
 
       <ScrollView
@@ -135,110 +144,138 @@ export default function ProfileScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Profile Card */}
-        <View
-          style={[
-            styles.profileCard,
-            { backgroundColor: theme.colors.primary + "10" },
-          ]}
+        <Surface
+          style={[styles.profileCard, { backgroundColor: theme.colors.surface }]}
+          elevation={1}
         >
-          <Avatar.Text
-            size={80}
-            label={initials}
-            style={{ backgroundColor: theme.colors.primary }}
-          />
-          <Text
-            variant="titleLarge"
-            style={[styles.profileName, { color: theme.colors.onSurface }]}
-          >
-            {displayName || nickName || "Driver"}
-          </Text>
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {user?.email}
-          </Text>
-
-          {/* Info chips row */}
-          <View style={styles.infoRow}>
-            {nickName !== "" && (
-              <Chip
-                icon="account-outline"
-                compact
-                style={styles.infoChip}
-              >
-                {nickName}
-              </Chip>
-            )}
-            {age !== "" && (
-              <Chip icon="calendar-account-outline" compact style={styles.infoChip}>
-                {age} yrs
-              </Chip>
-            )}
-            {genderLabel !== "" && (
-              <Chip icon="gender-male-female" compact style={styles.infoChip}>
-                {genderLabel}
-              </Chip>
-            )}
-          </View>
-
-          <Text
-            variant="bodySmall"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            Member since {formatDate(user?.metadata?.creationTime)}
-          </Text>
-        </View>
-
-        {/* Edit Profile */}
-        <View
-          style={[
-            styles.section,
-            { backgroundColor: theme.colors.surfaceVariant + "40" },
-          ]}
-        >
-          <Text
-            variant="titleSmall"
-            style={[styles.sectionTitle, { color: theme.colors.onSurface }]}
-          >
-            Edit Profile
-          </Text>
-          <TextInput
-            label="Display Name"
-            value={displayName}
-            onChangeText={setDisplayName}
-            mode="outlined"
-            disabled={!editing}
-            outlineStyle={styles.inputOutline}
-          />
-          {editing ? (
-            <View style={styles.editActions}>
-              <Button
-                mode="outlined"
-                onPress={() => setEditing(false)}
-                style={styles.editButton}
-              >
-                Cancel
-              </Button>
-              <Button
-                mode="contained"
-                onPress={handleSaveProfile}
-                loading={saving}
-                style={styles.editButton}
-              >
-                Save
-              </Button>
+          <View style={styles.profileRow}>
+            {/* Car avatar */}
+            <View
+              style={[
+                styles.carAvatarCircle,
+                { backgroundColor: theme.colors.primary + "15" },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="car-hatchback"
+                size={32}
+                color={theme.colors.primary}
+              />
             </View>
-          ) : (
+
+            {/* Info */}
+            <View style={styles.profileInfo}>
+              <Text
+                variant="titleLarge"
+                style={[styles.profileName, { color: theme.colors.onSurface }]}
+              >
+                {nickName || "Driver"}
+              </Text>
+              <Text
+                variant="bodyMedium"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                {genderLabel}
+                {genderLabel && age ? " · " : ""}
+                {age ? `${age} yrs` : ""}
+              </Text>
+              {vehiclePlate !== "" && (
+                <Chip
+                  icon="check-circle-outline"
+                  compact
+                  style={[
+                    styles.plateChip,
+                    { backgroundColor: "#E8F5E9" },
+                  ]}
+                  textStyle={[styles.plateChipText, { color: "#2E7D32" }]}
+                >
+                  {vehiclePlate}
+                </Chip>
+              )}
+            </View>
+
+            {/* Edit button */}
             <Button
               mode="outlined"
-              onPress={() => setEditing(true)}
               icon="pencil"
+              compact
+              onPress={() => router.push("/(main)/edit-profile")}
+              style={styles.editButton}
+              labelStyle={styles.editButtonLabel}
             >
               Edit
             </Button>
-          )}
-        </View>
+          </View>
+        </Surface>
+
+        {/* Vehicle Registration */}
+        <Surface
+          style={[styles.sectionCard, { backgroundColor: theme.colors.surface }]}
+          elevation={1}
+        >
+          <View style={styles.vehicleRow}>
+            <View style={styles.vehicleInfo}>
+              <Text
+                variant="titleSmall"
+                style={[styles.sectionTitle, { color: theme.colors.onSurface }]}
+              >
+                Vehicle Registration
+              </Text>
+              <Text
+                variant="bodySmall"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                Change your linked registration plate
+              </Text>
+            </View>
+            <Button
+              mode="outlined"
+              icon="autorenew"
+              compact
+              onPress={() => {
+                setPlateInput(vehiclePlate);
+                setPlateDialogVisible(true);
+              }}
+              style={styles.changeButton}
+              labelStyle={styles.changeButtonLabel}
+            >
+              Change
+            </Button>
+          </View>
+        </Surface>
+
+        {/* My Location */}
+        <Surface
+          style={[styles.sectionCard, { backgroundColor: theme.colors.surface }]}
+          elevation={1}
+        >
+          <View style={styles.locationHeader}>
+            <MaterialCommunityIcons
+              name="crosshairs-gps"
+              size={20}
+              color={theme.colors.onSurface}
+            />
+            <Text
+              variant="titleSmall"
+              style={[styles.sectionTitle, { color: theme.colors.onSurface }]}
+            >
+              My Location
+            </Text>
+          </View>
+          <Text
+            variant="bodySmall"
+            style={{ color: theme.colors.onSurfaceVariant, lineHeight: 20 }}
+          >
+            Share your location to receive nearby broadcasts and be
+            discoverable to other drivers
+          </Text>
+          <Text
+            variant="labelSmall"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
+            Last updated: {location ? formatTimestamp(locationUpdatedAt) : "Not available"}
+          </Text>
+        </Surface>
 
         {/* Appearance */}
         <View
@@ -371,8 +408,41 @@ export default function ProfileScreen() {
         </Button>
       </ScrollView>
 
-      {/* Logout Confirmation Dialog */}
       <Portal>
+        {/* Vehicle Plate Dialog */}
+        <Dialog
+          visible={plateDialogVisible}
+          onDismiss={() => setPlateDialogVisible(false)}
+        >
+          <Dialog.Title>Vehicle Registration</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium" style={{ marginBottom: 12 }}>
+              This is your primary contact link. Update every time you change
+              your ride.
+            </Text>
+            <TextInput
+              label="Registration Plate"
+              value={plateInput}
+              onChangeText={setPlateInput}
+              mode="outlined"
+              autoCapitalize="characters"
+              placeholder="e.g. KCQ 820J"
+              outlineStyle={{ borderRadius: 12 }}
+            />
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setPlateDialogVisible(false)}>Cancel</Button>
+            <Button
+              onPress={handleSavePlate}
+              loading={plateSaving}
+              disabled={!plateInput.trim() || plateSaving}
+            >
+              Save
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+
+        {/* Logout Dialog */}
         <Dialog
           visible={logoutDialogVisible}
           onDismiss={() => setLogoutDialogVisible(false)}
@@ -417,27 +487,74 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     gap: 16,
   },
+  /* Profile Card */
   profileCard: {
+    borderRadius: 16,
+    padding: 16,
+  },
+  profileRow: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 24,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    gap: 6,
+    gap: 14,
+  },
+  carAvatarCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  profileInfo: {
+    flex: 1,
+    gap: 2,
   },
   profileName: {
     fontWeight: "700",
-    marginTop: 8,
   },
-  infoRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 8,
+  plateChip: {
+    alignSelf: "flex-start",
+    marginTop: 4,
+    height: 28,
   },
-  infoChip: {
+  plateChipText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  editButton: {
     borderRadius: 20,
+    alignSelf: "flex-start",
   },
+  editButtonLabel: {
+    fontSize: 13,
+  },
+  /* Section cards */
+  sectionCard: {
+    borderRadius: 16,
+    padding: 16,
+    gap: 8,
+  },
+  vehicleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  vehicleInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  changeButton: {
+    borderRadius: 20,
+    alignSelf: "flex-start",
+  },
+  changeButtonLabel: {
+    fontSize: 13,
+  },
+  locationHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  /* Settings sections */
   section: {
     borderRadius: 16,
     padding: 16,
@@ -445,17 +562,6 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontWeight: "600",
-    marginBottom: 4,
-  },
-  inputOutline: {
-    borderRadius: 12,
-  },
-  editActions: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  editButton: {
-    flex: 1,
   },
   radiusSetting: {
     paddingVertical: 8,

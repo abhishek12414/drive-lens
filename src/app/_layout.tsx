@@ -3,6 +3,7 @@ import React from 'react';
 import { useColorScheme, ActivityIndicator, View, StyleSheet } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { Slot, router, useSegments } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { LocationProvider } from '@/context/LocationContext';
@@ -12,6 +13,8 @@ import {
   registerForPushNotifications,
   addNotificationListeners,
 } from '@/lib/notifications';
+
+SplashScreen.preventAutoHideAsync();
 
 function useResolvedColorScheme() {
   const systemScheme = useColorScheme();
@@ -27,10 +30,10 @@ function AuthGate() {
   const { notificationsEnabled } = useSettings();
   const segments = useSegments();
 
-  // Register push notifications when user logs in
+  // Register push notifications when user logs in (no-op in Expo Go)
   React.useEffect(() => {
     if (!user || !notificationsEnabled) return;
-    registerForPushNotifications(user.uid);
+    registerForPushNotifications(user.uid).catch(() => {});
     const cleanup = addNotificationListeners();
     return cleanup;
   }, [user, notificationsEnabled]);
@@ -39,23 +42,27 @@ function AuthGate() {
     if (loading) return;
 
     const inAuthGroup = segments[0] === '(auth)';
+    const inMainGroup = segments[0] === '(main)';
 
     if (!user && !inAuthGroup) {
       router.replace('/(auth)/login');
-    } else if (user && inAuthGroup) {
+    } else if (user && !inMainGroup) {
       router.replace('/(main)');
     }
+
+    SplashScreen.hideAsync();
   }, [user, loading, segments]);
 
-  if (loading) {
-    return (
-      <View style={styles.loading}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
-  }
-
-  return <Slot />;
+  return (
+    <View style={styles.container}>
+      <Slot />
+      {loading && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" />
+        </View>
+      )}
+    </View>
+  );
 }
 
 function AppShell() {
@@ -85,9 +92,13 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  loading: {
+  container: {
     flex: 1,
+  },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
   },
 });

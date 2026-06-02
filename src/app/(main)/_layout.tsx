@@ -48,13 +48,6 @@ export default function MainLayout() {
         }}
       />
       <Tabs.Screen
-        name="map"
-        options={{
-          title: "Nearby",
-          tabBarIcon: tabIcon("map-marker-radius-outline", "map-marker-radius"),
-        }}
-      />
-      <Tabs.Screen
         name="broadcast"
         options={{
           title: "Broadcast",
@@ -62,10 +55,37 @@ export default function MainLayout() {
         }}
       />
       <Tabs.Screen
+        name="chats"
+        options={{
+          title: "Chats",
+          tabBarIcon: tabIcon("chat-outline", "chat"),
+        }}
+      />
+      <Tabs.Screen
+        name="map"
+        options={{
+          title: "Map",
+          tabBarIcon: tabIcon("map-outline", "map"),
+        }}
+      />
+      <Tabs.Screen
+        name="directory"
+        options={{
+          title: "Directory",
+          tabBarIcon: tabIcon("account-group-outline", "account-group"),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: "Profile",
           tabBarIcon: tabIcon("account-outline", "account"),
+        }}
+      />
+      <Tabs.Screen
+        name="edit-profile"
+        options={{
+          href: null,
         }}
       />
     </Tabs>

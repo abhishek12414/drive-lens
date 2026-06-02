@@ -25,6 +25,7 @@ export interface UserProfile {
   age: number;
   gender: "male" | "female" | "other";
   avatarUrl: string;
+  vehiclePlate: string;
   broadcastRadius: number;
   createdAt: Date;
 }

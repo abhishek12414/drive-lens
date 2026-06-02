@@ -33,7 +33,7 @@ export default function LoginScreen() {
       setError("");
       await login(values.email.trim(), values.password);
     } catch (err: any) {
-      const code = err?.code;
+      const code: string = err?.code ?? "";
       if (
         code === "auth/invalid-credential" ||
         code === "auth/user-not-found"
@@ -44,7 +44,7 @@ export default function LoginScreen() {
       } else if (code === "auth/network-request-failed") {
         setError("No internet connection. Check your network.");
       } else {
-        setError("Something went wrong. Please try again.");
+        setError(err?.message ?? "Something went wrong. Please try again.");
       }
     }
   };
