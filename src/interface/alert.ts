@@ -28,4 +28,49 @@ export interface UserProfile {
   vehiclePlate: string;
   broadcastRadius: number;
   createdAt: Date;
+  location?: GeoLocation;
+  locationUpdatedAt?: Date;
+  isLive?: boolean;
+}
+
+export interface SOSData {
+  id: string;
+  userId: string;
+  userDisplayName: string;
+  vehiclePlate: string;
+  location: GeoLocation;
+  message: string;
+  active: boolean;
+  createdAt: Date;
+}
+
+export interface Conversation {
+  id: string;
+  participants: string[];
+  participantNames: Record<string, string>;
+  participantPlates: Record<string, string>;
+  lastMessage: string;
+  lastMessageAt: Date;
+  lastMessageBy: string;
+  createdAt: Date;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  createdAt: Date;
+}
+
+export interface DrivingEvent {
+  id: string;
+  vehiclePlate: string;
+  reportedBy: string;
+  reporterName: string;
+  type: "accident" | "rash_driving" | "riding_behavior";
+  description: string;
+  location: GeoLocation;
+  createdAt: Date;
 }

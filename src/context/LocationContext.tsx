@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { Platform } from "react-native";
+import React, { createContext, useContext, useEffect, useState, useRef } from "react";
+import { Platform, AppState } from "react-native";
 import * as Location from "expo-location";
 import { type GeoLocation } from "@/interface/alert";
+import { updateUserLocation, setUserOffline } from "@/api/users";
 
 interface LocationContextType {
   location: GeoLocation | null;
@@ -15,8 +16,9 @@ const LocationContext = createContext<LocationContextType | undefined>(
   undefined
 );
 
-export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
+export const LocationProvider: React.FC<{ children: React.ReactNode; userId?: string }> = ({
   children,
+  userId,
 }) => {
   const [location, setLocation] = useState<GeoLocation | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,10 +40,14 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
       const current = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
-      setLocation({
+      const coords = {
         latitude: current.coords.latitude,
         longitude: current.coords.longitude,
-      });
+      };
+      setLocation(coords);
+      if (userId) {
+        updateUserLocation(userId, coords).catch(() => {});
+      }
       setError(null);
     } catch {
       setError("Could not get location");
@@ -92,18 +98,25 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
           timeInterval: 30000,
         },
         (loc) => {
-          setLocation({
+          const coords = {
             latitude: loc.coords.latitude,
             longitude: loc.coords.longitude,
-          });
+          };
+          setLocation(coords);
+          if (userId) {
+            updateUserLocation(userId, coords).catch(() => {});
+          }
         }
       );
     })();
 
     return () => {
       subscription?.remove();
+      if (userId) {
+        setUserOffline(userId).catch(() => {});
+      }
     };
-  }, []);
+  }, [userId]);
 
   return (
     <LocationContext.Provider

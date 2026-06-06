@@ -22,7 +22,7 @@ import { router } from "expo-router";
 import { useFocusEffect } from "@react-navigation/native";
 import * as WebBrowser from "expo-web-browser";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { getUserProfile, updateUserProfile } from "@/api/users";
+import { getUserProfile, updateUserProfile, suspendVehicle } from "@/api/users";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation } from "@/context/LocationContext";
 import { useSettings } from "@/context/SettingsContext";
@@ -51,6 +51,8 @@ export default function ProfileScreen() {
   const [vehiclePlate, setVehiclePlate] = useState("");
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
   const [plateDialogVisible, setPlateDialogVisible] = useState(false);
+  const [suspendDialogVisible, setSuspendDialogVisible] = useState(false);
+  const [suspending, setSuspending] = useState(false);
   const [plateInput, setPlateInput] = useState("");
   const [plateSaving, setPlateSaving] = useState(false);
   const [snackbar, setSnackbar] = useState({ visible: false, message: "" });
@@ -87,6 +89,21 @@ export default function ProfileScreen() {
       setSnackbar({ visible: true, message: "Failed to update plate" });
     } finally {
       setPlateSaving(false);
+    }
+  };
+
+  const handleSuspendVehicle = async () => {
+    if (!user) return;
+    try {
+      setSuspending(true);
+      await suspendVehicle(user.uid);
+      setVehiclePlate("");
+      setSuspendDialogVisible(false);
+      setSnackbar({ visible: true, message: "Vehicle registration cleared" });
+    } catch {
+      setSnackbar({ visible: true, message: "Failed to suspend vehicle" });
+    } finally {
+      setSuspending(false);
     }
   };
 
@@ -228,19 +245,34 @@ export default function ProfileScreen() {
                 Change your linked registration plate
               </Text>
             </View>
-            <Button
-              mode="outlined"
-              icon="autorenew"
-              compact
-              onPress={() => {
-                setPlateInput(vehiclePlate);
-                setPlateDialogVisible(true);
-              }}
-              style={styles.changeButton}
-              labelStyle={styles.changeButtonLabel}
-            >
-              Change
-            </Button>
+            <View style={styles.vehicleActions}>
+              <Button
+                mode="outlined"
+                icon="autorenew"
+                compact
+                onPress={() => {
+                  setPlateInput(vehiclePlate);
+                  setPlateDialogVisible(true);
+                }}
+                style={styles.changeButton}
+                labelStyle={styles.changeButtonLabel}
+              >
+                Change
+              </Button>
+              {vehiclePlate !== "" && (
+                <Button
+                  mode="outlined"
+                  icon="car-off"
+                  compact
+                  onPress={() => setSuspendDialogVisible(true)}
+                  style={[styles.changeButton, { borderColor: theme.colors.error }]}
+                  labelStyle={styles.changeButtonLabel}
+                  textColor={theme.colors.error}
+                >
+                  Suspend
+                </Button>
+              )}
+            </View>
           </View>
         </Surface>
 
@@ -442,6 +474,33 @@ export default function ProfileScreen() {
           </Dialog.Actions>
         </Dialog>
 
+        {/* Suspend Vehicle Dialog */}
+        <Dialog
+          visible={suspendDialogVisible}
+          onDismiss={() => setSuspendDialogVisible(false)}
+        >
+          <Dialog.Title>Suspend Vehicle</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium">
+              This will clear your vehicle registration plate ({vehiclePlate}).
+              You will need to re-enter it when you use a vehicle again.
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setSuspendDialogVisible(false)}>
+              Cancel
+            </Button>
+            <Button
+              onPress={handleSuspendVehicle}
+              loading={suspending}
+              disabled={suspending}
+              textColor={theme.colors.error}
+            >
+              Suspend
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+
         {/* Logout Dialog */}
         <Dialog
           visible={logoutDialogVisible}
@@ -541,6 +600,10 @@ const styles = StyleSheet.create({
   vehicleInfo: {
     flex: 1,
     gap: 2,
+  },
+  vehicleActions: {
+    gap: 8,
+    alignItems: "flex-end",
   },
   changeButton: {
     borderRadius: 20,

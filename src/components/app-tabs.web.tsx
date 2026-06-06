@@ -25,16 +25,16 @@ export default function AppTabs() {
           <TabTrigger name="home" href="/" asChild>
             <TabButton>Home</TabButton>
           </TabTrigger>
-          <TabTrigger name="broadcast" href="/(main)/broadcast" asChild>
+          <TabTrigger name="broadcast" href="/(main)/(tabs)/broadcast" asChild>
             <TabButton>Broadcast</TabButton>
           </TabTrigger>
-          <TabTrigger name="chats" href="/(main)/chats" asChild>
+          <TabTrigger name="chats" href="/(main)/(tabs)/chats" asChild>
             <TabButton>Chats</TabButton>
           </TabTrigger>
-          <TabTrigger name="map" href="/(main)/map" asChild>
+          <TabTrigger name="map" href="/(main)/(tabs)/map" asChild>
             <TabButton>Map</TabButton>
           </TabTrigger>
-          <TabTrigger name="directory" href="/(main)/directory" asChild>
+          <TabTrigger name="directory" href="/(main)/(tabs)/directory" asChild>
             <TabButton>Directory</TabButton>
           </TabTrigger>
         </CustomTabList>

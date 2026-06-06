@@ -13,6 +13,7 @@ import {
   registerForPushNotifications,
   addNotificationListeners,
 } from '@/lib/notifications';
+import UpdateBlocker from '@/components/UpdateBlocker';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -65,6 +66,15 @@ function AuthGate() {
   );
 }
 
+function LocationProviderWithAuth({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  return (
+    <LocationProvider userId={user?.uid}>
+      {children}
+    </LocationProvider>
+  );
+}
+
 function AppShell() {
   const colorScheme = useResolvedColorScheme();
   const isDark = colorScheme === 'dark';
@@ -73,11 +83,13 @@ function AppShell() {
   return (
     <PaperProvider theme={paperTheme}>
       <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
-        <AuthProvider>
-          <LocationProvider>
-            <AuthGate />
-          </LocationProvider>
-        </AuthProvider>
+        <UpdateBlocker>
+          <AuthProvider>
+            <LocationProviderWithAuth>
+              <AuthGate />
+            </LocationProviderWithAuth>
+          </AuthProvider>
+        </UpdateBlocker>
       </ThemeProvider>
     </PaperProvider>
   );

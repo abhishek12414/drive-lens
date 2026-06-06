@@ -1,45 +1,63 @@
-import React, { useEffect, useState, useCallback } from "react";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useFocusEffect } from "@react-navigation/native";
+import { router } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
 import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
   StyleSheet,
   View,
-  ScrollView,
-  RefreshControl,
-  StatusBar,
-  Pressable,
-  Linking,
 } from "react-native";
 import {
   Button,
   Chip,
-  Text,
+  Dialog,
+  Portal,
+  Snackbar,
   Surface,
+  Text,
+  TextInput,
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
-import { useFocusEffect } from "@react-navigation/native";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 import { subscribeToAlerts } from "@/api/alerts";
+import { createSOS, subscribeToActiveSOS } from "@/api/sos";
 import { getUserProfile } from "@/api/users";
+import SOSPopup from "@/components/SOSPopup";
 import { appName } from "@/constants";
 import { ALERT_TYPE_CONFIG, type AlertType } from "@/constants/alertTypes";
-import { type AlertData } from "@/interface/alert";
 import { useAuth } from "@/context/AuthContext";
+import { useLocation } from "@/context/LocationContext";
 import { useSettings } from "@/context/SettingsContext";
+import { getDistanceKm } from "@/helpers/geo";
+import { type AlertData, type SOSData } from "@/interface/alert";
 
 const RECENT_LIMIT = 5;
 
 export default function HomeScreen() {
   const theme = useTheme<MD3Theme>();
   const { user } = useAuth();
+  const { location } = useLocation();
   const { broadcastRadius } = useSettings();
   const [alerts, setAlerts] = useState<AlertData[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [nickName, setNickName] = useState("");
   const [vehiclePlate, setVehiclePlate] = useState("");
+  const [sosDialogVisible, setSOSDialogVisible] = useState(false);
+  const [sosMessage, setSOSMessage] = useState("");
+  const [sosSending, setSOSSending] = useState(false);
+  const [snackbar, setSnackbar] = useState({ visible: false, message: "" });
+  const [nearbySOS, setNearbySOS] = useState<SOSData | null>(null);
+  const [sosPopupVisible, setSOSPopupVisible] = useState(false);
+  const [dismissedSOSIds, setDismissedSOSIds] = useState<Set<string>>(
+    new Set(),
+  );
+  const [selectedAlert, setSelectedAlert] = useState<AlertData | null>(null);
 
   // Subscribe to alerts
   useEffect(() => {
@@ -51,9 +69,67 @@ export default function HomeScreen() {
       },
       () => {
         setLoading(false);
-      }
+      },
     );
   }, []);
+
+  // Subscribe to active SOS alerts and show popup for nearby ones
+  useEffect(() => {
+    return subscribeToActiveSOS(
+      (items) => {
+        if (!location || !user) return;
+        // Find first SOS within 10km that is not from this user and not dismissed
+        const nearby = items.find(
+          (s) =>
+            s.userId !== user.uid &&
+            !dismissedSOSIds.has(s.id) &&
+            s.location &&
+            getDistanceKm(location, s.location) <= 10,
+        );
+        if (nearby) {
+          setNearbySOS(nearby);
+          setSOSPopupVisible(true);
+        }
+      },
+      () => {},
+    );
+  }, [location, user, dismissedSOSIds]);
+
+  const handleTriggerSOS = async () => {
+    if (!user || !location) return;
+    try {
+      setSOSSending(true);
+      await createSOS({
+        userId: user.uid,
+        userDisplayName:
+          user.displayName || user.email?.split("@")[0] || "Driver",
+        vehiclePlate: vehiclePlate,
+        location: {
+          latitude: location.latitude,
+          longitude: location.longitude,
+        },
+        message: sosMessage.trim(),
+      });
+      setSOSDialogVisible(false);
+      setSOSMessage("");
+      setSnackbar({
+        visible: true,
+        message: "SOS alert sent to nearby drivers!",
+      });
+    } catch {
+      setSnackbar({ visible: true, message: "Failed to send SOS. Try again." });
+    } finally {
+      setSOSSending(false);
+    }
+  };
+
+  const handleDismissSOS = () => {
+    if (nearbySOS) {
+      setDismissedSOSIds((prev) => new Set(prev).add(nearbySOS.id));
+    }
+    setSOSPopupVisible(false);
+    setNearbySOS(null);
+  };
 
   // Fetch user profile on focus
   useFocusEffect(
@@ -67,7 +143,7 @@ export default function HomeScreen() {
           }
         })
         .catch(() => {});
-    }, [user])
+    }, [user]),
   );
 
   const onRefresh = useCallback(() => {
@@ -139,7 +215,7 @@ export default function HomeScreen() {
             compact
             style={styles.sosButton}
             labelStyle={styles.sosLabel}
-            onPress={() => Linking.openURL("tel:999")}
+            onPress={() => setSOSDialogVisible(true)}
           >
             SOS
           </Button>
@@ -171,7 +247,7 @@ export default function HomeScreen() {
         <View style={styles.quickActions}>
           <Pressable
             style={styles.quickCardWrapper}
-            onPress={() => router.navigate("/(main)/broadcast")}
+            onPress={() => router.navigate("/(main)/(tabs)/broadcast")}
           >
             <Surface
               style={[
@@ -196,7 +272,7 @@ export default function HomeScreen() {
 
           <Pressable
             style={styles.quickCardWrapper}
-            onPress={() => router.navigate("/(main)/chats")}
+            onPress={() => router.navigate("/(main)/(tabs)/chats")}
           >
             <Surface
               style={[
@@ -248,11 +324,10 @@ export default function HomeScreen() {
               Recent Broadcasts
             </Text>
           </View>
-          <Pressable onPress={() => router.navigate("/(main)/broadcast")}>
-            <Text
-              variant="labelMedium"
-              style={{ color: theme.colors.primary }}
-            >
+          <Pressable
+            onPress={() => router.navigate("/(main)/(tabs)/broadcast")}
+          >
+            <Text variant="labelMedium" style={{ color: theme.colors.primary }}>
               See all
             </Text>
           </Pressable>
@@ -320,56 +395,203 @@ export default function HomeScreen() {
             {alerts.map((item) => {
               const config = ALERT_TYPE_CONFIG[item.type as AlertType];
               return (
-                <Surface
-                  key={item.id}
-                  style={[
-                    styles.broadcastCard,
-                    { backgroundColor: theme.colors.surface },
-                  ]}
-                  elevation={1}
-                >
-                  <View style={styles.broadcastContent}>
-                    <Text
-                      variant="bodyMedium"
-                      style={{ color: theme.colors.onSurface }}
-                      numberOfLines={1}
-                    >
-                      {item.message}
-                    </Text>
-                    <View style={styles.broadcastFooter}>
-                      <Text
-                        variant="labelSmall"
-                        style={{ color: theme.colors.onSurfaceVariant }}
-                      >
-                        {item.userDisplayName || "Anonymous"}
-                      </Text>
-                      <Text
-                        variant="labelSmall"
-                        style={{ color: theme.colors.onSurfaceVariant }}
-                      >
-                        {getTimeAgo(item.createdAt)}
-                      </Text>
-                    </View>
-                  </View>
-                  <Chip
-                    compact
+                <Pressable key={item.id} onPress={() => setSelectedAlert(item)}>
+                  <Surface
                     style={[
-                      styles.typeChip,
-                      { backgroundColor: (config?.color ?? "#6B7280") + "18" },
+                      styles.broadcastCard,
+                      { backgroundColor: theme.colors.surface },
                     ]}
-                    textStyle={[
-                      styles.typeChipText,
-                      { color: config?.color ?? "#6B7280" },
-                    ]}
+                    elevation={1}
                   >
-                    {config?.label ?? "alert"}
-                  </Chip>
-                </Surface>
+                    <View style={styles.broadcastContent}>
+                      <Text
+                        variant="bodyMedium"
+                        style={{ color: theme.colors.onSurface }}
+                        numberOfLines={2}
+                      >
+                        {item.message}
+                      </Text>
+                      <View style={styles.broadcastFooter}>
+                        <Text
+                          variant="labelSmall"
+                          style={{ color: theme.colors.onSurfaceVariant }}
+                        >
+                          {item.userDisplayName || "Anonymous"}
+                        </Text>
+                        <Text
+                          variant="labelSmall"
+                          style={{ color: theme.colors.onSurfaceVariant }}
+                        >
+                          {getTimeAgo(item.createdAt)}
+                        </Text>
+                      </View>
+                    </View>
+                    <Chip
+                      compact
+                      style={[
+                        styles.typeChip,
+                        {
+                          backgroundColor: (config?.color ?? "#6B7280") + "18",
+                        },
+                      ]}
+                      textStyle={[
+                        styles.typeChipText,
+                        { color: config?.color ?? "#6B7280" },
+                      ]}
+                    >
+                      {config?.label ?? "alert"}
+                    </Chip>
+                  </Surface>
+                </Pressable>
               );
             })}
           </View>
         )}
       </ScrollView>
+
+      {/* SOS Confirmation Dialog */}
+      <Portal>
+        <Dialog
+          visible={sosDialogVisible}
+          onDismiss={() => setSOSDialogVisible(false)}
+        >
+          <Dialog.Title style={{ color: "#EF4444", fontWeight: "800" }}>
+            Trigger SOS
+          </Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium" style={{ marginBottom: 12 }}>
+              This will send an emergency SOS alert to all drivers within 10km
+              of your location.
+            </Text>
+            <TextInput
+              mode="outlined"
+              label="Message (optional)"
+              placeholder="Describe your emergency..."
+              value={sosMessage}
+              onChangeText={setSOSMessage}
+              maxLength={200}
+              outlineStyle={{ borderRadius: 12 }}
+            />
+            {!location && (
+              <Text
+                variant="bodySmall"
+                style={{ color: theme.colors.error, marginTop: 8 }}
+              >
+                Location not available. Enable location to send SOS.
+              </Text>
+            )}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setSOSDialogVisible(false)}>Cancel</Button>
+            <Button
+              mode="contained"
+              buttonColor="#EF4444"
+              textColor="#fff"
+              onPress={handleTriggerSOS}
+              loading={sosSending}
+              disabled={!location || sosSending}
+            >
+              Send SOS
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+
+      {/* Broadcast Detail Dialog */}
+      <Portal>
+        <Dialog
+          visible={!!selectedAlert}
+          onDismiss={() => setSelectedAlert(null)}
+          style={{ maxHeight: "80%" }}
+        >
+          {selectedAlert &&
+            (() => {
+              const alertConfig =
+                ALERT_TYPE_CONFIG[selectedAlert.type as AlertType];
+              return (
+                <>
+                  <Dialog.Title>
+                    <View style={styles.detailTitleRow}>
+                      <Chip
+                        compact
+                        style={{
+                          backgroundColor:
+                            (alertConfig?.color ?? "#6B7280") + "18",
+                        }}
+                        textStyle={{
+                          fontSize: 11,
+                          fontWeight: "700",
+                          color: alertConfig?.color ?? "#6B7280",
+                        }}
+                      >
+                        {alertConfig?.label ?? "Alert"}
+                      </Chip>
+                    </View>
+                  </Dialog.Title>
+                  <Dialog.ScrollArea style={{ paddingHorizontal: 24 }}>
+                    <ScrollView>
+                      <Text
+                        variant="bodyLarge"
+                        style={{ marginBottom: 16, lineHeight: 24 }}
+                      >
+                        {selectedAlert.message}
+                      </Text>
+                      <View style={styles.detailMeta}>
+                        <View style={styles.detailMetaRow}>
+                          <MaterialCommunityIcons
+                            name="account"
+                            size={16}
+                            color={theme.colors.onSurfaceVariant}
+                          />
+                          <Text
+                            variant="bodyMedium"
+                            style={{ color: theme.colors.onSurfaceVariant }}
+                          >
+                            {selectedAlert.userDisplayName || "Anonymous"}
+                          </Text>
+                        </View>
+                        <View style={styles.detailMetaRow}>
+                          <MaterialCommunityIcons
+                            name="clock-outline"
+                            size={16}
+                            color={theme.colors.onSurfaceVariant}
+                          />
+                          <Text
+                            variant="bodyMedium"
+                            style={{ color: theme.colors.onSurfaceVariant }}
+                          >
+                            {getTimeAgo(selectedAlert.createdAt)}
+                          </Text>
+                        </View>
+                      </View>
+                    </ScrollView>
+                  </Dialog.ScrollArea>
+                  <Dialog.Actions>
+                    <Button onPress={() => setSelectedAlert(null)}>
+                      Close
+                    </Button>
+                  </Dialog.Actions>
+                </>
+              );
+            })()}
+        </Dialog>
+      </Portal>
+
+      {/* Nearby SOS Popup */}
+      <SOSPopup
+        sos={nearbySOS}
+        userLocation={location}
+        visible={sosPopupVisible}
+        onDismiss={handleDismissSOS}
+      />
+
+      <Snackbar
+        visible={snackbar.visible}
+        onDismiss={() => setSnackbar({ visible: false, message: "" })}
+        duration={3000}
+      >
+        {snackbar.message}
+      </Snackbar>
     </SafeAreaView>
   );
 }
@@ -471,7 +693,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: 10,
   },
   broadcastContent: {
@@ -484,7 +706,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   typeChip: {
-    height: 28,
     borderRadius: 14,
   },
   typeChipText: {
@@ -519,5 +740,20 @@ const styles = StyleSheet.create({
   },
   skeletonChip: {
     width: 60,
+  },
+  /* Broadcast Detail Dialog */
+  detailTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  detailMeta: {
+    gap: 8,
+    paddingTop: 4,
+    paddingBottom: 8,
+  },
+  detailMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
 });

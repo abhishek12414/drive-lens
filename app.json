@@ -23,6 +23,12 @@
       "output": "static",
       "favicon": "./assets/images/drive-lens-icon.png"
     },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/86b30fef-9674-4c35-a5ed-b4700e694e2a"
+    },
     "plugins": [
       "expo-router",
       [
