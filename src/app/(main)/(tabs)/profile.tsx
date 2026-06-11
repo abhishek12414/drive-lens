@@ -17,7 +17,7 @@ import {
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
+
 import { router } from "expo-router";
 import { useFocusEffect } from "@react-navigation/native";
 import * as WebBrowser from "expo-web-browser";
@@ -140,9 +140,8 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView
+    <View
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      edges={["top"]}
     >
       <StatusBar
         barStyle={theme.dark ? "light-content" : "dark-content"}
@@ -151,6 +150,7 @@ export default function ProfileScreen() {
 
       <Appbar.Header
         style={{ backgroundColor: theme.colors.background }}
+        statusBarHeight={0}
         elevated={false}
       >
         <Appbar.Content title="My Profile" titleStyle={styles.headerTitle} />
@@ -188,6 +188,14 @@ export default function ProfileScreen() {
               >
                 {nickName || "Driver"}
               </Text>
+              {user?.email && (
+                <Text
+                  variant="bodySmall"
+                  style={{ color: theme.colors.onSurfaceVariant }}
+                >
+                  {user.email}
+                </Text>
+              )}
               <Text
                 variant="bodyMedium"
                 style={{ color: theme.colors.onSurfaceVariant }}
@@ -198,13 +206,16 @@ export default function ProfileScreen() {
               </Text>
               {vehiclePlate !== "" && (
                 <Chip
-                  icon="check-circle-outline"
+                  icon="car-side"
                   compact
                   style={[
                     styles.plateChip,
-                    { backgroundColor: "#E8F5E9" },
+                    { backgroundColor: theme.colors.primary + "18" },
                   ]}
-                  textStyle={[styles.plateChipText, { color: "#2E7D32" }]}
+                  textStyle={[
+                    styles.plateChipText,
+                    { color: theme.colors.primary },
+                  ]}
                 >
                   {vehiclePlate}
                 </Chip>
@@ -530,7 +541,7 @@ export default function ProfileScreen() {
       >
         {snackbar.message}
       </Snackbar>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -573,10 +584,10 @@ const styles = StyleSheet.create({
   plateChip: {
     alignSelf: "flex-start",
     marginTop: 4,
-    height: 28,
+    borderRadius: 14,
   },
   plateChipText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
   },
   editButton: {

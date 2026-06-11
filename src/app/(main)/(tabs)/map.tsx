@@ -21,14 +21,16 @@ import {
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
+
+import { useFocusEffect } from "@react-navigation/native";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 import LeafletMap, { type MapMarker } from "@/components/LeafletMap";
+import VehiclePlateGate from "@/components/VehiclePlateGate";
 import { useLocation } from "@/context/LocationContext";
 import { useAuth } from "@/context/AuthContext";
 import { formatDistance, getDistanceKm } from "@/helpers/geo";
-import { subscribeToLiveUsers } from "@/api/users";
+import { subscribeToLiveUsers, getUserProfile } from "@/api/users";
 import { createDrivingEvent, subscribeToDrivingEvents } from "@/api/driving";
 import { type UserProfile, type DrivingEvent } from "@/interface/alert";
 
@@ -56,6 +58,20 @@ export default function MapScreen() {
   const [reportSending, setReportSending] = useState(false);
   const [snackbar, setSnackbar] = useState({ visible: false, message: "" });
   const [showEvents, setShowEvents] = useState(false);
+  const [myVehiclePlate, setMyVehiclePlate] = useState<string | null>(null);
+  const [plateDialogVisible, setPlateDialogVisible] = useState(false);
+
+  // Fetch current user's vehicle plate
+  useFocusEffect(
+    useCallback(() => {
+      if (!user) return;
+      getUserProfile(user.uid)
+        .then((profile) => {
+          setMyVehiclePlate(profile?.vehiclePlate || "");
+        })
+        .catch(() => {});
+    }, [user]),
+  );
 
   // Subscribe to live users
   useEffect(() => {
@@ -75,6 +91,12 @@ export default function MapScreen() {
       () => {}
     );
   }, []);
+
+  const eventTypeConfig: Record<string, { icon: string; color: string; label: string }> = {
+    accident: { icon: "car-emergency", color: "#DC2626", label: "Accident" },
+    rash_driving: { icon: "car-speed-limiter", color: "#F59E0B", label: "Rash Driving" },
+    riding_behavior: { icon: "alert-circle", color: "#3B82F6", label: "Riding Behavior" },
+  };
 
   // Build map markers from live users and driving events
   const mapMarkers: MapMarker[] = [
@@ -159,9 +181,8 @@ export default function MapScreen() {
 
   if (error && !location) {
     return (
-      <SafeAreaView
+      <View
         style={[styles.container, { backgroundColor: theme.colors.background }]}
-        edges={["top"]}
       >
         <View style={styles.errorContainer}>
           <Surface
@@ -191,7 +212,7 @@ export default function MapScreen() {
             the live map.
           </Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -202,16 +223,9 @@ export default function MapScreen() {
     longitudeDelta: 0.05,
   };
 
-  const eventTypeConfig: Record<string, { icon: string; color: string; label: string }> = {
-    accident: { icon: "car-emergency", color: "#DC2626", label: "Accident" },
-    rash_driving: { icon: "car-speed-limiter", color: "#F59E0B", label: "Rash Driving" },
-    riding_behavior: { icon: "alert-circle", color: "#3B82F6", label: "Riding Behavior" },
-  };
-
   return (
-    <SafeAreaView
+    <View
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      edges={["top"]}
     >
       <StatusBar
         barStyle={theme.dark ? "light-content" : "dark-content"}
@@ -220,6 +234,7 @@ export default function MapScreen() {
 
       <Appbar.Header
         style={{ backgroundColor: theme.colors.background }}
+        statusBarHeight={0}
         elevated={false}
       >
         <Appbar.Content title="Live Map" titleStyle={styles.headerTitle} />
@@ -431,17 +446,30 @@ export default function MapScreen() {
         </View>
       )}
 
-      {/* Report driving behavior FAB */}
-      <FAB
-        icon="car-emergency"
-        style={[styles.fab, { backgroundColor: "#F59E0B" }]}
-        color="#fff"
-        onPress={() => {
-          setReportPlate("");
-          setShowReportDialog(true);
-        }}
-        label="Report"
-        size="small"
+      {/* Report driving behavior FAB — hide when a marker card is open */}
+      {!selectedUser && !selectedEvent && (
+        <FAB
+          icon="car-emergency"
+          style={[styles.fab, { backgroundColor: "#F59E0B" }]}
+          color="#fff"
+          onPress={() => {
+            if (!myVehiclePlate) {
+              setPlateDialogVisible(true);
+              return;
+            }
+            setReportPlate("");
+            setShowReportDialog(true);
+          }}
+          label="Report"
+          size="small"
+        />
+      )}
+
+      <VehiclePlateGate
+        mode="dialog"
+        message="Add your vehicle registration number in your profile to report driving behavior."
+        visible={plateDialogVisible}
+        onDismiss={() => setPlateDialogVisible(false)}
       />
 
       {/* Report Dialog */}
@@ -514,7 +542,7 @@ export default function MapScreen() {
       >
         {snackbar.message}
       </Snackbar>
-    </SafeAreaView>
+    </View>
   );
 }
 

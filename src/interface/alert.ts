@@ -9,6 +9,7 @@ export interface AlertData {
   id: string;
   userId: string;
   userDisplayName: string;
+  vehiclePlate: string;
   message: string;
   type: AlertType;
   location: GeoLocation;

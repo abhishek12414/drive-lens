@@ -12,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebaseSetup";
 import { type SOSData, type GeoLocation } from "@/interface/alert";
+import { resolveUserNames } from "@/api/users";
 
 interface CreateSOSData {
   userId: string;
@@ -52,7 +53,21 @@ export function subscribeToActiveSOS(
         ...d.data(),
         createdAt: d.data().createdAt?.toDate() ?? new Date(),
       })) as SOSData[];
-      onData(items);
+
+      const userIds = items.map((s) => s.userId).filter(Boolean);
+      if (userIds.length > 0) {
+        resolveUserNames(userIds)
+          .then((names) => {
+            const resolved = items.map((s) => ({
+              ...s,
+              userDisplayName: names[s.userId] || s.userDisplayName || "Anonymous",
+            }));
+            onData(resolved);
+          })
+          .catch(() => onData(items));
+      } else {
+        onData(items);
+      }
     },
     (error) => {
       onError?.(error);

@@ -10,6 +10,7 @@ export default function MainLayout() {
   const theme = useTheme<MD3Theme>();
 
   const stackScreenStyle = {
+    paddingTop: insets.top,
     paddingBottom: insets.bottom,
     backgroundColor: theme.colors.background,
   };
@@ -17,7 +18,13 @@ export default function MainLayout() {
   return (
     <View style={styles.container}>
       <OfflineBanner />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: "fade",
+          animationDuration: 200,
+        }}
+      >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="chat-detail"

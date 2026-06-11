@@ -11,7 +11,7 @@ import {
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
+
 import { router } from "expo-router";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
@@ -128,9 +128,8 @@ export default function DirectoryScreen() {
   );
 
   return (
-    <SafeAreaView
+    <View
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      edges={["top"]}
     >
       <StatusBar
         barStyle={theme.dark ? "light-content" : "dark-content"}
@@ -139,6 +138,7 @@ export default function DirectoryScreen() {
 
       <Appbar.Header
         style={{ backgroundColor: theme.colors.background }}
+        statusBarHeight={0}
         elevated={false}
       >
         <Appbar.Content title="Directory" titleStyle={styles.headerTitle} />
@@ -203,7 +203,7 @@ export default function DirectoryScreen() {
           showsVerticalScrollIndicator={false}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 

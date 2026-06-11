@@ -1,12 +1,15 @@
 import React from "react";
+import { View } from "react-native";
 import { Tabs } from "expo-router";
 import { useTheme, type MD3Theme } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type TabIconName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 export default function TabsLayout() {
   const theme = useTheme<MD3Theme>();
+  const insets = useSafeAreaInsets();
 
   const tabIcon = (name: TabIconName, focusedName?: TabIconName) => {
     return ({
@@ -25,8 +28,8 @@ export default function TabsLayout() {
   };
 
   return (
+    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: theme.colors.background }}>
     <Tabs
-      sceneContainerStyle={{ backgroundColor: theme.colors.background }}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.colors.primary,
@@ -80,5 +83,6 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    </View>
   );
 }

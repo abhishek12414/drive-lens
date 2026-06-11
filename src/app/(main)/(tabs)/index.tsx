@@ -22,7 +22,6 @@ import {
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { subscribeToAlerts } from "@/api/alerts";
 import { createSOS, subscribeToActiveSOS } from "@/api/sos";
@@ -163,9 +162,8 @@ export default function HomeScreen() {
   };
 
   return (
-    <SafeAreaView
+    <View
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      edges={["top"]}
     >
       <StatusBar
         barStyle={theme.dark ? "light-content" : "dark-content"}
@@ -403,44 +401,54 @@ export default function HomeScreen() {
                     ]}
                     elevation={1}
                   >
-                    <View style={styles.broadcastContent}>
+                    <View style={styles.broadcastTopRow}>
                       <Text
                         variant="bodyMedium"
-                        style={{ color: theme.colors.onSurface }}
+                        style={[styles.broadcastMsg, { color: theme.colors.onSurface }]}
                         numberOfLines={2}
                       >
                         {item.message}
                       </Text>
-                      <View style={styles.broadcastFooter}>
+                      <Chip
+                        compact
+                        style={[
+                          styles.typeChip,
+                          {
+                            backgroundColor: (config?.color ?? "#6B7280") + "18",
+                          },
+                        ]}
+                        textStyle={[
+                          styles.typeChipText,
+                          { color: config?.color ?? "#6B7280" },
+                        ]}
+                      >
+                        {config?.label ?? "alert"}
+                      </Chip>
+                    </View>
+                    <View style={styles.broadcastFooter}>
+                      <View style={styles.broadcastFooterLeft}>
+                        <MaterialCommunityIcons
+                          name="car-side"
+                          size={14}
+                          color={theme.colors.primary}
+                        />
                         <Text
                           variant="labelSmall"
-                          style={{ color: theme.colors.onSurfaceVariant }}
+                          style={[
+                            styles.broadcastPlate,
+                            { color: theme.colors.primary },
+                          ]}
                         >
-                          {item.userDisplayName || "Anonymous"}
-                        </Text>
-                        <Text
-                          variant="labelSmall"
-                          style={{ color: theme.colors.onSurfaceVariant }}
-                        >
-                          {getTimeAgo(item.createdAt)}
+                          {item.vehiclePlate || "No Plate"}
                         </Text>
                       </View>
+                      <Text
+                        variant="labelSmall"
+                        style={{ color: theme.colors.onSurfaceVariant }}
+                      >
+                        {getTimeAgo(item.createdAt)}
+                      </Text>
                     </View>
-                    <Chip
-                      compact
-                      style={[
-                        styles.typeChip,
-                        {
-                          backgroundColor: (config?.color ?? "#6B7280") + "18",
-                        },
-                      ]}
-                      textStyle={[
-                        styles.typeChipText,
-                        { color: config?.color ?? "#6B7280" },
-                      ]}
-                    >
-                      {config?.label ?? "alert"}
-                    </Chip>
                   </Surface>
                 </Pressable>
               );
@@ -550,6 +558,24 @@ export default function HomeScreen() {
                             {selectedAlert.userDisplayName || "Anonymous"}
                           </Text>
                         </View>
+                        {selectedAlert.vehiclePlate ? (
+                          <View style={styles.detailMetaRow}>
+                            <MaterialCommunityIcons
+                              name="car-side"
+                              size={16}
+                              color={theme.colors.onSurfaceVariant}
+                            />
+                            <Text
+                              variant="bodyMedium"
+                              style={{
+                                color: theme.colors.primary,
+                                fontWeight: "600",
+                              }}
+                            >
+                              {selectedAlert.vehiclePlate}
+                            </Text>
+                          </View>
+                        ) : null}
                         <View style={styles.detailMetaRow}>
                           <MaterialCommunityIcons
                             name="clock-outline"
@@ -592,7 +618,7 @@ export default function HomeScreen() {
       >
         {snackbar.message}
       </Snackbar>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -692,18 +718,29 @@ const styles = StyleSheet.create({
   broadcastCard: {
     borderRadius: 14,
     padding: 14,
+    gap: 6,
+  },
+  broadcastTopRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
   },
-  broadcastContent: {
+  broadcastMsg: {
     flex: 1,
-    gap: 4,
   },
   broadcastFooter: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+  },
+  broadcastFooterLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  broadcastPlate: {
+    fontWeight: "700",
+    fontSize: 10,
   },
   typeChip: {
     borderRadius: 14,

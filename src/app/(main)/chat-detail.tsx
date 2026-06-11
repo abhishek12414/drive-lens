@@ -1,31 +1,31 @@
-import React, { useEffect, useState, useRef } from "react";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { router, useLocalSearchParams } from "expo-router";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  StyleSheet,
-  View,
   FlatList,
   KeyboardAvoidingView,
-  Platform,
   StatusBar,
+  StyleSheet,
+  View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Appbar,
+  Surface,
   Text,
   TextInput,
-  IconButton,
-  Surface,
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, router } from "expo-router";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
-import { subscribeToMessages, sendMessage } from "@/api/chat";
+
+import { sendMessage, subscribeToMessages } from "@/api/chat";
 import { useAuth } from "@/context/AuthContext";
 import { type ChatMessage } from "@/interface/alert";
 
 export default function ChatDetailScreen() {
   const theme = useTheme<MD3Theme>();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const params = useLocalSearchParams<{
     conversationId: string;
@@ -49,7 +49,7 @@ export default function ChatDetailScreen() {
           flatListRef.current?.scrollToEnd({ animated: true });
         }, 100);
       },
-      () => {}
+      () => {},
     );
   }, [conversationId]);
 
@@ -63,7 +63,7 @@ export default function ChatDetailScreen() {
         conversationId,
         user.uid,
         user.displayName || user.email?.split("@")[0] || "Driver",
-        msgText
+        msgText,
       );
     } catch {
       setText(msgText); // restore on failure
@@ -108,7 +108,9 @@ export default function ChatDetailScreen() {
           <Text
             variant="labelSmall"
             style={{
-              color: isMe ? "rgba(255,255,255,0.7)" : theme.colors.onSurfaceVariant,
+              color: isMe
+                ? "rgba(255,255,255,0.7)"
+                : theme.colors.onSurfaceVariant,
               alignSelf: "flex-end",
               marginTop: 4,
             }}
@@ -121,9 +123,8 @@ export default function ChatDetailScreen() {
   };
 
   return (
-    <SafeAreaView
+    <View
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      edges={["top", "bottom"]}
     >
       <StatusBar
         barStyle={theme.dark ? "light-content" : "dark-content"}
@@ -132,6 +133,7 @@ export default function ChatDetailScreen() {
 
       <Appbar.Header
         style={{ backgroundColor: theme.colors.background }}
+        statusBarHeight={0}
         elevated
       >
         <Appbar.BackAction onPress={() => router.back()} />
@@ -143,8 +145,8 @@ export default function ChatDetailScreen() {
 
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={0}
+        behavior="padding"
+        keyboardVerticalOffset={insets.top + 56}
       >
         {messages.length === 0 ? (
           <View style={styles.emptyContainer}>
@@ -177,7 +179,10 @@ export default function ChatDetailScreen() {
         <View
           style={[
             styles.inputBar,
-            { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outlineVariant },
+            {
+              backgroundColor: theme.colors.background,
+              borderTopColor: theme.colors.outlineVariant,
+            },
           ]}
         >
           <TextInput
@@ -185,8 +190,15 @@ export default function ChatDetailScreen() {
             placeholder="Type a message..."
             value={text}
             onChangeText={setText}
-            style={styles.textInput}
-            outlineStyle={styles.inputOutline}
+            style={[
+              styles.textInput,
+              { backgroundColor: theme.colors.background },
+            ]}
+            outlineColor={theme.colors.outlineVariant}
+            activeOutlineColor={theme.colors.outlineVariant}
+            outlineStyle={{ borderRadius: 24 }}
+            multiline
+            numberOfLines={5}
             dense
             right={
               <TextInput.Icon
@@ -201,7 +213,7 @@ export default function ChatDetailScreen() {
           />
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -245,12 +257,12 @@ const styles = StyleSheet.create({
   inputBar: {
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   textInput: {
     flex: 1,
   },
-  inputOutline: {
-    borderRadius: 24,
+  inputUnderline: {
+    display: "none",
   },
 });

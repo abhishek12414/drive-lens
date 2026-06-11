@@ -1,34 +1,36 @@
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
-  StyleSheet,
-  View,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StatusBar,
+  StyleSheet,
+  View,
 } from "react-native";
 import {
   Appbar,
-  Text,
-  TextInput,
-  SegmentedButtons,
   Button,
   Chip,
   Dialog,
   Portal,
   Snackbar,
   Surface,
+  Text,
+  TextInput,
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
+
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useFocusEffect } from "@react-navigation/native";
 
 import { createAlert } from "@/api/alerts";
+import { getUserProfile } from "@/api/users";
+import VehiclePlateGate from "@/components/VehiclePlateGate";
+import { ALERT_TYPE_CONFIG, AlertType } from "@/constants/alertTypes";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation } from "@/context/LocationContext";
 import { useSettings } from "@/context/SettingsContext";
-import { AlertType, ALERT_TYPE_CONFIG } from "@/constants/alertTypes";
 
 const RADIUS_OPTIONS = [5, 10, 15, 20];
 
@@ -37,6 +39,18 @@ export default function BroadcastScreen() {
   const { user } = useAuth();
   const { location } = useLocation();
   const { broadcastRadius } = useSettings();
+  const [vehiclePlate, setVehiclePlate] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!user) return;
+      getUserProfile(user.uid)
+        .then((profile) => {
+          setVehiclePlate(profile?.vehiclePlate || "");
+        })
+        .catch(() => {});
+    }, [user]),
+  );
 
   const [message, setMessage] = useState("");
   const [alertType, setAlertType] = useState<AlertType>(AlertType.GENERAL);
@@ -59,6 +73,7 @@ export default function BroadcastScreen() {
         userId: user.uid,
         userDisplayName:
           user.displayName || user.email?.split("@")[0] || "Driver",
+        vehiclePlate: vehiclePlate || "",
         message: message.trim(),
         type: alertType,
         location: {
@@ -87,13 +102,12 @@ export default function BroadcastScreen() {
       value: key,
       label: config.label,
       icon: config.icon,
-    })
+    }),
   );
 
   return (
-    <SafeAreaView
+    <View
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      edges={["top"]}
     >
       <StatusBar
         barStyle={theme.dark ? "light-content" : "dark-content"}
@@ -102,6 +116,7 @@ export default function BroadcastScreen() {
 
       <Appbar.Header
         style={{ backgroundColor: theme.colors.background }}
+        statusBarHeight={0}
         elevated={false}
       >
         <Appbar.Content
@@ -110,156 +125,191 @@ export default function BroadcastScreen() {
         />
       </Appbar.Header>
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+      {vehiclePlate === "" ? (
+        <VehiclePlateGate message="Add your vehicle registration number in your profile to broadcast alerts." />
+      ) : (
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          {/* Alert Type Selection */}
-          <Surface
-            style={[
-              styles.sectionCard,
-              { backgroundColor: theme.colors.surfaceVariant + "30" },
-            ]}
-            elevation={0}
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            <Text
-              variant="titleSmall"
-              style={[styles.sectionLabel, { color: theme.colors.onSurface }]}
-            >
-              Alert Type
-            </Text>
-            <SegmentedButtons
-              value={alertType}
-              onValueChange={(value) => setAlertType(value as AlertType)}
-              buttons={alertTypeButtons.slice(0, 3)}
-              style={styles.segmented}
-            />
-            <View style={styles.chipRow}>
-              {alertTypeButtons.slice(3).map((btn) => (
-                <Chip
-                  key={btn.value}
-                  icon={btn.icon}
-                  selected={alertType === btn.value}
-                  onPress={() => setAlertType(btn.value as AlertType)}
-                  style={styles.chip}
-                >
-                  {btn.label}
-                </Chip>
-              ))}
-            </View>
-          </Surface>
-
-          {/* Message Input */}
-          <Surface
-            style={[
-              styles.sectionCard,
-              { backgroundColor: theme.colors.surfaceVariant + "30" },
-            ]}
-            elevation={0}
-          >
-            <Text
-              variant="titleSmall"
-              style={[styles.sectionLabel, { color: theme.colors.onSurface }]}
-            >
-              Message
-            </Text>
-            <TextInput
-              mode="outlined"
-              placeholder="Describe the alert for nearby drivers..."
-              value={message}
-              onChangeText={setMessage}
-              multiline
-              numberOfLines={4}
-              maxLength={280}
-              outlineStyle={styles.inputOutline}
-              style={styles.textInput}
-            />
-            <Text
-              variant="bodySmall"
+            {/* Alert Type Selection */}
+            <Surface
               style={[
-                styles.charCount,
-                {
-                  color: charWarning
-                    ? theme.colors.error
-                    : theme.colors.onSurfaceVariant,
-                },
+                styles.sectionCard,
+                { backgroundColor: theme.colors.surfaceVariant + "30" },
               ]}
+              elevation={0}
             >
-              {message.length}/280
-            </Text>
-          </Surface>
+              <Text
+                variant="titleSmall"
+                style={[styles.sectionLabel, { color: theme.colors.onSurface }]}
+              >
+                Alert Type
+              </Text>
+              <View style={styles.chipRow}>
+                {alertTypeButtons.map((btn) => {
+                  const isSelected = alertType === btn.value;
+                  const cfg = ALERT_TYPE_CONFIG[btn.value as AlertType];
+                  return (
+                    <Chip
+                      key={btn.value}
+                      icon={btn.icon}
+                      mode="outlined"
+                      selected={isSelected}
+                      showSelectedCheck={false}
+                      selectedColor={isSelected ? cfg.color : theme.colors.onSurfaceVariant}
+                      onPress={() => setAlertType(btn.value as AlertType)}
+                      style={[
+                        styles.alertChip,
+                        {
+                          borderColor: isSelected ? cfg.color : theme.colors.outline,
+                          backgroundColor: isSelected ? cfg.color + "15" : "transparent",
+                        },
+                      ]}
+                      textStyle={[
+                        styles.alertChipText,
+                        {
+                          color: isSelected
+                            ? cfg.color
+                            : theme.colors.onSurfaceVariant,
+                        },
+                      ]}
+                    >
+                      {btn.label}
+                    </Chip>
+                  );
+                })}
+              </View>
+            </Surface>
 
-          {/* Radius Selection */}
-          <Surface
-            style={[
-              styles.sectionCard,
-              { backgroundColor: theme.colors.surfaceVariant + "30" },
-            ]}
-            elevation={0}
-          >
-            <Text
-              variant="titleSmall"
-              style={[styles.sectionLabel, { color: theme.colors.onSurface }]}
-            >
-              Broadcast Radius
-            </Text>
-            <View style={styles.radiusRow}>
-              {RADIUS_OPTIONS.map((r) => (
-                <Chip
-                  key={r}
-                  selected={radius === r}
-                  onPress={() => setRadius(r)}
-                  style={styles.radiusChip}
-                  icon={radius === r ? "check" : "map-marker-radius"}
-                >
-                  {r}km
-                </Chip>
-              ))}
-            </View>
-          </Surface>
-
-          {/* Location Warning */}
-          {!location && (
-            <View
+            {/* Message Input */}
+            <Surface
               style={[
-                styles.warningBox,
-                { backgroundColor: theme.colors.errorContainer },
+                styles.sectionCard,
+                { backgroundColor: theme.colors.surfaceVariant + "30" },
               ]}
+              elevation={0}
             >
-              <MaterialCommunityIcons
-                name="map-marker-off"
-                size={18}
-                color={theme.colors.error}
+              <Text
+                variant="titleSmall"
+                style={[styles.sectionLabel, { color: theme.colors.onSurface }]}
+              >
+                Message
+              </Text>
+              <TextInput
+                mode="outlined"
+                placeholder="Describe the alert for nearby drivers..."
+                value={message}
+                onChangeText={setMessage}
+                multiline
+                numberOfLines={4}
+                maxLength={280}
+                outlineStyle={styles.inputOutline}
+                style={styles.textInput}
               />
               <Text
                 variant="bodySmall"
-                style={{ color: theme.colors.error, flex: 1 }}
+                style={[
+                  styles.charCount,
+                  {
+                    color: charWarning
+                      ? theme.colors.error
+                      : theme.colors.onSurfaceVariant,
+                  },
+                ]}
               >
-                Location not available. Enable location to broadcast.
+                {message.length}/280
               </Text>
-            </View>
-          )}
+            </Surface>
 
-          {/* Send Button */}
-          <Button
-            mode="contained"
-            onPress={() => setConfirmVisible(true)}
-            disabled={!canSend || sending}
-            loading={sending}
-            icon="broadcast"
-            style={[styles.sendButton, { elevation: 3 }]}
-            contentStyle={styles.sendButtonContent}
-            labelStyle={styles.sendButtonLabel}
-          >
-            Send Broadcast
-          </Button>
-        </ScrollView>
-      </KeyboardAvoidingView>
+            {/* Radius Selection */}
+            <Surface
+              style={[
+                styles.sectionCard,
+                { backgroundColor: theme.colors.surfaceVariant + "30" },
+              ]}
+              elevation={0}
+            >
+              <Text
+                variant="titleSmall"
+                style={[styles.sectionLabel, { color: theme.colors.onSurface }]}
+              >
+                Broadcast Radius
+              </Text>
+              <View style={styles.radiusRow}>
+                {RADIUS_OPTIONS.map((r) => {
+                  const isSelected = radius === r;
+                  return (
+                    <Chip
+                      key={r}
+                      mode="outlined"
+                      selected={isSelected}
+                      showSelectedCheck={false}
+                      selectedColor={isSelected ? theme.colors.primary : theme.colors.onSurfaceVariant}
+                      onPress={() => setRadius(r)}
+                      icon="map-marker-radius"
+                      style={[
+                        styles.radiusChip,
+                        {
+                          borderColor: isSelected ? theme.colors.primary : theme.colors.outline,
+                          backgroundColor: isSelected ? theme.colors.primary + "15" : "transparent",
+                        },
+                      ]}
+                      textStyle={[
+                        styles.alertChipText,
+                        { color: isSelected ? theme.colors.primary : theme.colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {r}km
+                    </Chip>
+                  );
+                })}
+              </View>
+            </Surface>
+
+            {/* Location Warning */}
+            {!location && (
+              <View
+                style={[
+                  styles.warningBox,
+                  { backgroundColor: theme.colors.errorContainer },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="map-marker-off"
+                  size={18}
+                  color={theme.colors.error}
+                />
+                <Text
+                  variant="bodySmall"
+                  style={{ color: theme.colors.error, flex: 1 }}
+                >
+                  Location not available. Enable location to broadcast.
+                </Text>
+              </View>
+            )}
+
+            {/* Send Button */}
+            <Button
+              mode="contained"
+              onPress={() => setConfirmVisible(true)}
+              disabled={!canSend || sending}
+              loading={sending}
+              icon="broadcast"
+              style={[styles.sendButton, { elevation: 3 }]}
+              contentStyle={styles.sendButtonContent}
+              labelStyle={styles.sendButtonLabel}
+            >
+              Send Broadcast
+            </Button>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      )}
 
       {/* Confirmation Dialog */}
       <Portal>
@@ -271,9 +321,7 @@ export default function BroadcastScreen() {
           <Dialog.Content>
             <Text variant="bodyMedium">
               This will send a{" "}
-              <Text style={{ fontWeight: "700" }}>
-                {selectedConfig.label}
-              </Text>{" "}
+              <Text style={{ fontWeight: "700" }}>{selectedConfig.label}</Text>{" "}
               alert to all drivers within {radius}km of your location.
             </Text>
           </Dialog.Content>
@@ -292,7 +340,7 @@ export default function BroadcastScreen() {
       >
         {snackbar.message}
       </Snackbar>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -320,16 +368,18 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginBottom: 2,
   },
-  segmented: {
-    marginTop: 2,
-  },
   chipRow: {
     flexDirection: "row",
     gap: 8,
     flexWrap: "wrap",
   },
-  chip: {
+  alertChip: {
     borderRadius: 20,
+    borderWidth: 1,
+  },
+  alertChipText: {
+    fontSize: 13,
+    fontWeight: "600",
   },
   textInput: {
     minHeight: 100,
@@ -348,6 +398,7 @@ const styles = StyleSheet.create({
   },
   radiusChip: {
     borderRadius: 20,
+    borderWidth: 1,
   },
   warningBox: {
     flexDirection: "row",

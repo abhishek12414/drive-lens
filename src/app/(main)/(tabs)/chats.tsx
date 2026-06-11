@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { StyleSheet, View, FlatList, StatusBar } from "react-native";
 import {
   Appbar,
@@ -10,11 +10,14 @@ import {
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
+
 import { router } from "expo-router";
+import { useFocusEffect } from "@react-navigation/native";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 import { subscribeToConversations } from "@/api/chat";
+import { getUserProfile } from "@/api/users";
+import VehiclePlateGate from "@/components/VehiclePlateGate";
 import { useAuth } from "@/context/AuthContext";
 import { type Conversation } from "@/interface/alert";
 
@@ -23,6 +26,18 @@ export default function ChatsScreen() {
   const { user } = useAuth();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [vehiclePlate, setVehiclePlate] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!user) return;
+      getUserProfile(user.uid)
+        .then((profile) => {
+          setVehiclePlate(profile?.vehiclePlate || "");
+        })
+        .catch(() => {});
+    }, [user]),
+  );
 
   useEffect(() => {
     if (!user) return;
@@ -131,9 +146,8 @@ export default function ChatsScreen() {
   };
 
   return (
-    <SafeAreaView
+    <View
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      edges={["top"]}
     >
       <StatusBar
         barStyle={theme.dark ? "light-content" : "dark-content"}
@@ -142,12 +156,15 @@ export default function ChatsScreen() {
 
       <Appbar.Header
         style={{ backgroundColor: theme.colors.background }}
+        statusBarHeight={0}
         elevated={false}
       >
         <Appbar.Content title="Chats" titleStyle={styles.headerTitle} />
       </Appbar.Header>
 
-      {loading ? (
+      {vehiclePlate === "" ? (
+        <VehiclePlateGate message="Add your vehicle registration number in your profile to start chatting with other drivers." />
+      ) : loading ? (
         <View style={styles.emptyContainer}>
           <Text
             variant="bodyMedium"
@@ -194,14 +211,16 @@ export default function ChatsScreen() {
         />
       )}
 
-      <FAB
-        icon="plus"
-        style={[styles.fab, { backgroundColor: theme.colors.primary }]}
-        color="#fff"
-        onPress={() => router.push("/(main)/new-chat")}
-        label="New Chat"
-      />
-    </SafeAreaView>
+      {vehiclePlate ? (
+        <FAB
+          icon="plus"
+          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
+          color="#fff"
+          onPress={() => router.push("/(main)/new-chat")}
+          label="New Chat"
+        />
+      ) : null}
+    </View>
   );
 }
 

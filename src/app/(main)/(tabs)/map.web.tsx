@@ -16,14 +16,16 @@ import {
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
+
+import { useFocusEffect } from "@react-navigation/native";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 import LeafletMap, { type MapMarker } from "@/components/LeafletMap";
+import VehiclePlateGate from "@/components/VehiclePlateGate";
 import { useLocation } from "@/context/LocationContext";
 import { useAuth } from "@/context/AuthContext";
 import { formatDistance, getDistanceKm } from "@/helpers/geo";
-import { subscribeToLiveUsers } from "@/api/users";
+import { subscribeToLiveUsers, getUserProfile } from "@/api/users";
 import { createDrivingEvent, subscribeToDrivingEvents } from "@/api/driving";
 import { type UserProfile, type DrivingEvent } from "@/interface/alert";
 
@@ -57,6 +59,20 @@ export default function MapScreenWeb() {
   const [reportSending, setReportSending] = useState(false);
   const [snackbar, setSnackbar] = useState({ visible: false, message: "" });
   const [showEvents, setShowEvents] = useState(false);
+  const [myVehiclePlate, setMyVehiclePlate] = useState<string | null>(null);
+  const [plateDialogVisible, setPlateDialogVisible] = useState(false);
+
+  // Fetch current user's vehicle plate
+  useFocusEffect(
+    useCallback(() => {
+      if (!user) return;
+      getUserProfile(user.uid)
+        .then((profile) => {
+          setMyVehiclePlate(profile?.vehiclePlate || "");
+        })
+        .catch(() => {});
+    }, [user]),
+  );
 
   useEffect(() => {
     return subscribeToLiveUsers(
@@ -154,9 +170,8 @@ export default function MapScreenWeb() {
 
   if (error && !location) {
     return (
-      <SafeAreaView
+      <View
         style={[styles.container, { backgroundColor: theme.colors.background }]}
-        edges={["top"]}
       >
         <View style={styles.errorContainer}>
           <Surface
@@ -185,7 +200,7 @@ export default function MapScreenWeb() {
             Please enable location permissions to see the live map.
           </Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -193,9 +208,8 @@ export default function MapScreenWeb() {
   const defaultLng = location?.longitude ?? 36.8219;
 
   return (
-    <SafeAreaView
+    <View
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      edges={["top"]}
     >
       <StatusBar
         barStyle={theme.dark ? "light-content" : "dark-content"}
@@ -204,6 +218,7 @@ export default function MapScreenWeb() {
 
       <Appbar.Header
         style={{ backgroundColor: theme.colors.background }}
+        statusBarHeight={0}
         elevated={false}
       >
         <Appbar.Content title="Live Map" titleStyle={styles.headerTitle} />
@@ -367,16 +382,30 @@ export default function MapScreenWeb() {
         </View>
       )}
 
-      <FAB
-        icon="car-emergency"
-        style={[styles.fab, { backgroundColor: "#F59E0B" }]}
-        color="#fff"
-        onPress={() => {
-          setReportPlate("");
-          setShowReportDialog(true);
-        }}
-        label="Report"
-        size="small"
+      {/* Report driving behavior FAB — hide when a marker card is open */}
+      {!selectedUser && !selectedEvent && (
+        <FAB
+          icon="car-emergency"
+          style={[styles.fab, { backgroundColor: "#F59E0B" }]}
+          color="#fff"
+          onPress={() => {
+            if (!myVehiclePlate) {
+              setPlateDialogVisible(true);
+              return;
+            }
+            setReportPlate("");
+            setShowReportDialog(true);
+          }}
+          label="Report"
+          size="small"
+        />
+      )}
+
+      <VehiclePlateGate
+        mode="dialog"
+        message="Add your vehicle registration number in your profile to report driving behavior."
+        visible={plateDialogVisible}
+        onDismiss={() => setPlateDialogVisible(false)}
       />
 
       <Portal>
@@ -443,7 +472,7 @@ export default function MapScreenWeb() {
       >
         {snackbar.message}
       </Snackbar>
-    </SafeAreaView>
+    </View>
   );
 }
 

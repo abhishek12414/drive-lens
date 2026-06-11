@@ -18,7 +18,7 @@ import {
   useTheme,
   type MD3Theme,
 } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
+
 import { router } from "expo-router";
 import { Formik } from "formik";
 import * as yup from "yup";
@@ -115,9 +115,8 @@ export default function EditProfileScreen() {
   if (loading) return null;
 
   return (
-    <SafeAreaView
+    <View
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      edges={["top"]}
     >
       <StatusBar
         barStyle={theme.dark ? "light-content" : "dark-content"}
@@ -126,6 +125,7 @@ export default function EditProfileScreen() {
 
       <Appbar.Header
         style={{ backgroundColor: theme.colors.background }}
+        statusBarHeight={0}
         elevated={false}
       >
         <Appbar.BackAction onPress={() => router.back()} />
@@ -165,6 +165,15 @@ export default function EditProfileScreen() {
                   style={{ backgroundColor: theme.colors.primary }}
                 />
               </View>
+
+              {/* Email (read-only) */}
+              <TextInput
+                label="Email"
+                value={user?.email || ""}
+                mode="outlined"
+                disabled
+                outlineStyle={styles.inputOutline}
+              />
 
               {/* Display Name */}
               <TextInput
@@ -283,7 +292,7 @@ export default function EditProfileScreen() {
       >
         {snackbar.message}
       </Snackbar>
-    </SafeAreaView>
+    </View>
   );
 }
 
