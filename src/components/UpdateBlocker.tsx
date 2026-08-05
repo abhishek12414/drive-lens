@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import { Text, ActivityIndicator, ProgressBar, Button } from 'react-native-paper';
 import * as Updates from 'expo-updates';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 
 type UpdateState =
   | { status: 'checking' }
@@ -10,27 +11,24 @@ type UpdateState =
   | { status: 'error'; message: string }
   | { status: 'up-to-date' };
 
+const isExpoGo =
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
+const shouldSkipUpdates =
+  __DEV__ || Platform.OS === 'web' || isExpoGo || !Updates.isEnabled;
+
+/** Blocks the UI while applying OTA updates in production builds only. */
 export default function UpdateBlocker({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<UpdateState>({ status: 'checking' });
+  const [state, setState] = useState<UpdateState>(
+    shouldSkipUpdates ? { status: 'up-to-date' } : { status: 'checking' }
+  );
 
   const checkAndApply = useCallback(async () => {
     try {
-      console.log('[UpdateBlocker] Config:', {
-        channel: Updates.channel,
-        runtimeVersion: Updates.runtimeVersion,
-        updateId: Updates.updateId,
-        isEmbeddedLaunch: Updates.isEmbeddedLaunch,
-      });
-
       setState({ status: 'checking' });
       const check = await Updates.checkForUpdateAsync();
 
-      console.log('[UpdateBlocker] Check result:', JSON.stringify(check));
-
       if (!check.isAvailable) {
-        if ('reason' in check) {
-          console.log('[UpdateBlocker] No update reason:', check.reason);
-        }
         setState({ status: 'up-to-date' });
         return;
       }
@@ -40,18 +38,14 @@ export default function UpdateBlocker({ children }: { children: React.ReactNode 
 
       setState({ status: 'restarting' });
       await Updates.reloadAsync();
-    } catch (e: any) {
-      console.error('[UpdateBlocker] Error:', e);
-      setState({ status: 'error', message: e.message ?? 'Unknown error' });
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Unknown error';
+      setState({ status: 'error', message });
     }
   }, []);
 
   useEffect(() => {
-    // OTA updates only work in production builds, not in dev/Expo Go
-    if (__DEV__ || Platform.OS === 'web') {
-      setState({ status: 'up-to-date' });
-      return;
-    }
+    if (shouldSkipUpdates) return;
     checkAndApply();
   }, [checkAndApply]);
 
@@ -103,6 +97,14 @@ export default function UpdateBlocker({ children }: { children: React.ReactNode 
           <Button mode="contained" onPress={checkAndApply} style={styles.retryButton}>
             Retry
           </Button>
+          <Button
+            mode="text"
+            textColor="#fff"
+            onPress={() => setState({ status: 'up-to-date' })}
+            style={styles.retryButton}
+          >
+            Continue
+          </Button>
         </>
       )}
     </View>
@@ -111,7 +113,7 @@ export default function UpdateBlocker({ children }: { children: React.ReactNode 
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#208AEF',

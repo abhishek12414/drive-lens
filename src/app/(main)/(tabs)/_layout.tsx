@@ -1,5 +1,5 @@
 import React from "react";
-import { View } from "react-native";
+import { View, type ColorValue } from "react-native";
 import { Tabs } from "expo-router";
 import { useTheme, type MD3Theme } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -16,8 +16,9 @@ export default function TabsLayout() {
       color,
       focused,
     }: {
-      color: string;
+      color: ColorValue;
       focused: boolean;
+      size: number;
     }) => (
       <MaterialCommunityIcons
         name={focused ? (focusedName ?? name) : name}

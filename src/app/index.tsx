@@ -1,6 +1,11 @@
+import { Redirect } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
+
+/** Anchor route while auth resolves, and fallback for deep links. */
 export default function Index() {
-  // AuthGate in _layout.tsx handles all auth-based navigation.
-  // This screen is never visible — it's immediately replaced by
-  // /(auth)/login or /(main) depending on auth state.
-  return null;
+  const { user, loading } = useAuth();
+
+  if (loading) return null;
+  if (user) return <Redirect href="/(main)/(tabs)" />;
+  return <Redirect href="/(auth)/login" />;
 }

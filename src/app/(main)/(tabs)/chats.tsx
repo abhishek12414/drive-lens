@@ -12,7 +12,7 @@ import {
 } from "react-native-paper";
 
 import { router } from "expo-router";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router/react-navigation";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 import { subscribeToConversations } from "@/api/chat";

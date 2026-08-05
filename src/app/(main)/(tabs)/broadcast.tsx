@@ -22,7 +22,7 @@ import {
 } from "react-native-paper";
 
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router/react-navigation";
 
 import { createAlert } from "@/api/alerts";
 import { getUserProfile } from "@/api/users";

@@ -22,7 +22,7 @@ import {
   type MD3Theme,
 } from "react-native-paper";
 
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router/react-navigation";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 import LeafletMap, { type MapMarker } from "@/components/LeafletMap";
